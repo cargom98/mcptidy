@@ -1,0 +1,234 @@
+"""Wrap noisy MCP servers behind a single mcptidy stdio entry, and unwrap."""
+
+from __future__ import annotations
+
+import difflib
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from mcptidy.config import McpConfig, is_mcptidy_entry, load_config, resolve_config
+from mcptidy.paths import backups_dir, profile_path, write_private_file
+from mcptidy.tokens import count_payload_tokens
+
+DEFAULT_MIN_TOOLS = 15
+DEFAULT_PROFILE = "default"
+
+
+def parse_name_list(value: str | None) -> set[str]:
+    if not value:
+        return set()
+    return {part.strip() for part in value.split(",") if part.strip()}
+
+
+def select_servers(
+    config: McpConfig,
+    *,
+    min_tools: int,
+    only: set[str],
+    exclude: set[str],
+    tool_counts: dict[str, int] | None = None,
+) -> tuple[list[str], list[str]]:
+    wrapped: list[str] = []
+    kept: list[str] = []
+    for name, spec in config.servers.items():
+        if is_mcptidy_entry(name, spec):
+            kept.append(name)
+            continue
+        if name in exclude:
+            kept.append(name)
+            continue
+        if only and name not in only:
+            kept.append(name)
+            continue
+        count = None if tool_counts is None else tool_counts.get(name)
+        if only:
+            wrapped.append(name)
+            continue
+        if count is None:
+            # Without a live count, wrap servers unless they were excluded.
+            # Callers that care about --min-tools pass tool_counts.
+            wrapped.append(name)
+            continue
+        if count >= min_tools:
+            wrapped.append(name)
+        else:
+            kept.append(name)
+    return wrapped, kept
+
+
+def mcptidy_server_entry(profile: str) -> dict[str, Any]:
+    return {"command": "uvx", "args": ["mcptidy", "serve", "--profile", profile]}
+
+
+def build_wrapped_config(config: McpConfig, wrapped_names: list[str], profile: str) -> dict[str, Any]:
+    new_data = json.loads(json.dumps(config.data))
+    servers = dict(new_data.get(config.servers_key) or {})
+    for name in wrapped_names:
+        servers.pop(name, None)
+    servers["mcptidy"] = mcptidy_server_entry(profile)
+    new_data[config.servers_key] = servers
+    return new_data
+
+
+def render_diff(before: str, after: str, path: Path) -> str:
+    diff = difflib.unified_diff(
+        before.splitlines(keepends=True),
+        after.splitlines(keepends=True),
+        fromfile=str(path),
+        tofile=str(path) + " (wrapped)",
+    )
+    return "".join(diff)
+
+
+def save_profile(profile: str, payload: dict[str, Any]) -> Path:
+    path = profile_path(profile)
+    write_private_file(path, json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+    return path
+
+
+def load_profile(profile: str) -> dict[str, Any]:
+    path = profile_path(profile)
+    if not path.is_file():
+        raise FileNotFoundError(f"Profile not found: {path}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"Profile {path} is not a JSON object")
+    return data
+
+
+def backup_config(config: McpConfig) -> Path:
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    dest = backups_dir() / f"{stamp}-{config.path.name}"
+    write_private_file(dest, config.path.read_text(encoding="utf-8"))
+    return dest
+
+
+async def count_tools_for_wrap(config: McpConfig) -> dict[str, int]:
+    from mcptidy.upstream import UpstreamError, fetch_server_tools
+
+    counts: dict[str, int] = {}
+    for name, spec in config.servers.items():
+        if is_mcptidy_entry(name, spec):
+            continue
+        try:
+            indexed, _raw = await fetch_server_tools(spec, oauth=spec.is_http)
+            counts[name] = len(indexed)
+        except (UpstreamError, Exception):
+            # If we cannot count, treat as large enough to wrap when selected.
+            counts[name] = DEFAULT_MIN_TOOLS
+    return counts
+
+
+async def wrap_config(
+    *,
+    config_path: str | None,
+    client: str | None,
+    profile: str,
+    min_tools: int,
+    only: set[str],
+    exclude: set[str],
+    dry_run: bool,
+    tool_counts: dict[str, int] | None = None,
+) -> dict[str, Any]:
+    config = resolve_config(config_path, client)
+    if any(is_mcptidy_entry(name, spec) for name, spec in config.servers.items()):
+        raise RuntimeError("This config already contains an mcptidy entry. Run unwrap first.")
+    counts = tool_counts
+    if counts is None and not only:
+        counts = await count_tools_for_wrap(config)
+    wrapped, kept = select_servers(
+        config, min_tools=min_tools, only=only, exclude=exclude, tool_counts=counts
+    )
+    if not wrapped:
+        raise RuntimeError(
+            f"No servers met the wrap criteria (min-tools={min_tools}). Nothing to change."
+        )
+    new_data = build_wrapped_config(config, wrapped, profile)
+    before = config.path.read_text(encoding="utf-8")
+    after = json.dumps(new_data, indent=2, ensure_ascii=False) + "\n"
+    result = {
+        "config": str(config.path),
+        "profile": profile,
+        "wrapped": wrapped,
+        "kept": [name for name in kept if name != "mcptidy"],
+        "dry_run": dry_run,
+        "diff": render_diff(before, after, config.path),
+        "mcp_json": new_data,
+        "tool_counts": counts or {},
+    }
+    if dry_run:
+        return result
+    backup = backup_config(config)
+    payload = {
+        "name": profile,
+        "config_path": str(config.path.resolve()),
+        "servers_key": config.servers_key,
+        "client": config.client,
+        "created_at": datetime.now(UTC).isoformat(),
+        "backup_path": str(backup),
+        "original": config.data,
+        "wrapped_servers": {name: config.servers[name].raw for name in wrapped},
+        "kept_servers": result["kept"],
+        "min_tools": min_tools,
+    }
+    save_profile(profile, payload)
+    config.path.write_text(after, encoding="utf-8")
+    result["backup_path"] = str(backup)
+    result["profile_path"] = str(profile_path(profile))
+    return result
+
+
+def unwrap_config(
+    *,
+    config_path: str | None,
+    client: str | None,
+    profile: str,
+) -> dict[str, Any]:
+    payload = load_profile(profile)
+    original = payload.get("original")
+    if not isinstance(original, dict):
+        backup = payload.get("backup_path")
+        if backup and Path(backup).is_file():
+            original = json.loads(Path(backup).read_text(encoding="utf-8"))
+        else:
+            raise RuntimeError("Profile is missing the original config and backup")
+    target = Path(config_path).expanduser() if config_path else Path(payload["config_path"])
+    if not target.is_file() and config_path is None:
+        # Fall back to detecting a current config if the original path moved.
+        current = resolve_config(None, client)
+        target = current.path
+    backup = payload.get("backup_path")
+    if backup and Path(backup).is_file() and config_path is None:
+        restored = Path(backup).read_text(encoding="utf-8")
+    else:
+        restored = json.dumps(original, indent=2, ensure_ascii=False) + "\n"
+    target.write_text(restored, encoding="utf-8")
+    # Confirm the mcptidy entry is gone.
+    loaded = load_config(target)
+    if "mcptidy" in loaded.servers:
+        data = loaded.data
+        servers = dict(data.get(loaded.servers_key) or {})
+        servers.pop("mcptidy", None)
+        data[loaded.servers_key] = servers
+        target.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return {
+        "config": str(target),
+        "profile": profile,
+        "restored_servers": list((original.get(payload.get("servers_key") or "mcpServers") or {}).keys()),
+    }
+
+
+def estimate_wrap_savings(raw_tools: list[dict[str, Any]]) -> dict[str, Any]:
+    before = count_payload_tokens({"tools": raw_tools})
+    from mcptidy.tokens import projected_wrap_tokens
+
+    after = projected_wrap_tokens()
+    saved = max(0, before.tokens - after.tokens)
+    return {
+        "before_tokens": before.tokens,
+        "after_tokens": after.tokens,
+        "saved_tokens": saved,
+        "tokenizer": before.tokenizer,
+    }
