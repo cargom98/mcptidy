@@ -1,2 +1,164 @@
 # mcptidy
-Audit your mcp.json token burn and collapse noisy MCP servers behind 2 tools with OS-keychain OAuth
+
+See how many tokens your MCP servers cost, then collapse the noisy ones behind two tools.
+
+`mcptidy` is a zero-infra Python 3.11+ CLI for macOS, Windows, and Linux. It reads the `mcp.json` you already have, measures `tools/list` token burn, and can wrap large servers behind a local stdio proxy that exposes only `search_tools` and `call_tool`. Remote OAuth tokens go in the OS keychain, never a plaintext `tokens.json`.
+
+```bash
+uvx mcptidy audit
+uvx mcptidy wrap --dry-run
+uvx mcptidy wrap
+uvx mcptidy unwrap
+```
+
+## 60-second quickstart
+
+```bash
+# 1. Measure the config you already use (read-only)
+uvx mcptidy audit
+#    server      transport   tools   tokens   status
+#    github      stdio         ..      ..     ok
+#    notion      http          ..      ..     ok
+#    total tools / upfront tokens / after wrap: 2 tools
+
+# 2. Preview the collapsed mcp.json
+uvx mcptidy wrap --dry-run
+
+# 3. Apply (writes a private profile + timestamped backup) or undo
+uvx mcptidy wrap
+uvx mcptidy unwrap
+```
+
+Single remote server, without rewriting a multi-server file:
+
+```bash
+uvx mcptidy proxy https://mcp.example.com/mcp
+uvx mcptidy auth status
+uvx mcptidy auth logout mcp-example-com
+```
+
+On first OAuth run, `proxy` opens the system browser (authorization code + PKCE, with Dynamic Client Registration when the server supports it). Tokens are stored with `keyring` under service `mcptidy`.
+
+## Before / after `mcp.json`
+
+Before:
+
+```json
+{
+  "mcpServers": {
+    "github": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-github"] },
+    "tiny": { "command": "uvx", "args": ["some-small-server"] }
+  }
+}
+```
+
+After `uvx mcptidy wrap` (servers under `--min-tools`, default 15, stay put):
+
+```json
+{
+  "mcpServers": {
+    "tiny": { "command": "uvx", "args": ["some-small-server"] },
+    "mcptidy": {
+      "command": "uvx",
+      "args": ["mcptidy", "serve", "--profile", "default"]
+    }
+  }
+}
+```
+
+The wrapped server definitions live in `~/.mcptidy/profiles/default.json` (mode `0600` on POSIX). `unwrap` restores the original file from that profile and its backup.
+
+## What the proxy exposes
+
+The host sees two flat-argument tools:
+
+- `search_tools(query, limit=5, server=None)` returns compact lines: qualified name, short signature, one-line summary.
+- `call_tool(tool_name, arguments=None)` validates the flat argument object and dispatches to the upstream server.
+
+Default ranking is BM25 with `snake_case` / `camelCase` splitting, fuzzy fallback for typos, and a small synonym map. `--mode hybrid` fuses BM25 with an embedder via Reciprocal Rank Fusion. If embeddings are unavailable, search falls back to BM25.
+
+`serve` and `proxy` write logs to stderr only. stdout is MCP JSON-RPC.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `mcptidy audit [--config PATH] [--client cursor\|vscode\|claude\|kiro\|windsurf] [--json]` | Per-server tool counts, token estimates, wrap projection. One failed server does not abort the rest. |
+| `mcptidy wrap [--profile NAME] [--min-tools N] [--only s1,s2] [--exclude s1,s2] [--dry-run]` | Collapse selected servers behind one `mcptidy` entry. |
+| `mcptidy unwrap [--profile NAME]` | Restore the original config. |
+| `mcptidy serve --profile NAME [--mode bm25\|hybrid]` | Stdio proxy used by the rewritten `mcp.json`. |
+| `mcptidy proxy URL [--client-id ID] [--redirect-port PORT] [--name SLUG]` | One remote HTTP/OAuth server over stdio. |
+| `mcptidy auth status` / `mcptidy auth logout TARGET` | Inspect or clear keychain OAuth sessions. |
+
+Token counts use `tiktoken` `o200k_base`. If that encoding cannot be loaded, output labels a `chars/4` fallback.
+
+Cursor and Claude Code can already defer tool definitions. The audit still reports the measured `tools/list` size, which is the number that matters for clients that load every tool up front and for hard caps such as VS Code's 128-tool limit.
+
+## Security model
+
+- OAuth access and refresh tokens are stored in the OS keychain: macOS Keychain, Windows Credential Manager, or Linux Secret Service (`keyring` service `mcptidy`).
+- If no secure keyring backend is available, mcptidy fails closed. It does not write `tokens.json` or any other plaintext token file.
+- Wrap profiles and backups are written under `~/.mcptidy/` with user-only permissions on POSIX.
+- Static `Authorization: Bearer` headers in `mcp.json` are passed through to the upstream server.
+- Collapsing `tools/list` changes discovery, not authorization. Hidden tools remain callable by name through `call_tool`. Keep real access control on the upstream server.
+- Tool descriptions from third-party servers are untrusted model input.
+
+## FastMCP helper
+
+For a FastMCP 4.x server you own:
+
+```python
+from fastmcp import FastMCP
+from mcptidy import enable_mcptidy
+
+mcp = FastMCP("billing")
+
+@mcp.tool
+def list_invoices(limit: int = 10) -> list[str]:
+    """List recent invoices."""
+    return ["inv_1"]
+
+enable_mcptidy(mcp)
+mcp.run()
+```
+
+Install the extra with `pip install 'mcptidy[fastmcp]'`. `enable_mcptidy` subclasses FastMCP's `BaseSearchTransform` and uses mcptidy's BM25 + fuzzy ranking and compact result lines. It composes with `fastmcp-apikey-oauth`: authentication stays on `FastMCP(auth=...)`, discovery stays on the transform. mcptidy does not import or depend on `fastmcp-apikey-oauth`.
+
+## Comparison
+
+| | mcptidy | lazy-mcp | mcptrim |
+| --- | --- | --- | --- |
+| Reads existing `mcp.json` | Yes | Own `servers.json` | Config / wrap helpers |
+| Token audit | `audit` | No dedicated audit command | `inspect` (Go install) |
+| Meta-tools | 2, flat `call_tool` arguments | 4, nested `parameters` | 3 |
+| Remote OAuth | Yes, OS keychain | Yes, `tokens.json` | Not documented |
+| Install | `uvx mcptidy` | Multiple ecosystems | `go install` |
+| Undo | `unwrap` | Manual config edit | Manual |
+
+Hiding tools is not a permission system. Hosts that already search tools on the client side will see a smaller win than clients that load every definition up front.
+
+## Benchmark
+
+```bash
+python benchmarks/token_benchmark.py
+```
+
+The script starts realistic mock MCP servers, counts exact `tools/list` tokens with `tiktoken/o200k_base`, wraps them with mcptidy, and counts again. A local run of `python benchmarks/token_benchmark.py` measured:
+
+| advertised tools | before wrap | after wrap (`search_tools` + `call_tool`) | saved |
+| --- | ---: | ---: | ---: |
+| 62 | 5976 | 194 | 5782 (96.8%) |
+| 102 | 9872 | 194 | 9678 (98.0%) |
+
+Those catalogs are the generated 60- and 100-tool servers plus two extra lookup tools on each mock. Re-run the script before citing numbers in another environment.
+
+## Development
+
+```bash
+python -m pip install -e ".[dev]"
+pytest
+python -m build
+twine check --strict dist/*
+```
+
+Python 3.11+. MIT License. Copyright 2026 Carlos Gomez.

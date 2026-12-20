@@ -1,0 +1,194 @@
+"""Connect to upstream MCP servers over stdio or Streamable HTTP."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import shutil
+import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
+
+from mcp import Client, StdioServerParameters
+from mcp.client.oauth import BearerAuth, BrowserAuth, RegisteredClient, ServerSettings
+
+from mcptidy.catalog import IndexedTool, serialize_listed_tool, tool_from_mcp
+from mcptidy.config import ServerSpec
+from mcptidy.keychain import assert_secure_keyring
+from mcptidy.log import get_logger
+from mcptidy.oauth_store import KeyringOAuthStore
+
+log = get_logger("mcptidy.upstream")
+
+DEFAULT_TIMEOUT = 25.0
+
+
+class UpstreamError(Exception):
+    """A single upstream server failed to start, authenticate, or list tools."""
+
+
+def resolve_stdio_command(command: str) -> str:
+    """Resolve Windows .cmd/.exe shims; leave POSIX commands unchanged."""
+
+    if sys.platform != "win32":
+        return command
+    found = shutil.which(command)
+    return found or command
+
+
+def merged_stdio_env(extra: dict[str, str] | None) -> dict[str, str] | None:
+    if not extra:
+        return None
+    env = dict(os.environ)
+    env.update(extra)
+    return extra
+
+
+def _header_bearer(headers: dict[str, str]) -> str | None:
+    for key, value in headers.items():
+        if key.lower() == "authorization" and value.lower().startswith("bearer "):
+            return value.split(" ", 1)[1].strip()
+    return None
+
+
+def build_http_auth(
+    spec: ServerSpec,
+    *,
+    oauth: bool,
+    client_id: str | None = None,
+    redirect_port: int | None = None,
+    store: KeyringOAuthStore | None = None,
+    open_browser: bool = True,
+) -> Any:
+    token = _header_bearer(spec.headers)
+    if token:
+        return BearerAuth(token)
+    if not oauth:
+        return None
+    assert_secure_keyring()
+    store = store or KeyringOAuthStore()
+    redirect_uri = None
+    if redirect_port:
+        redirect_uri = f"http://127.0.0.1:{redirect_port}/oauth/{{issuer_hash}}/callback"
+    settings = None
+    if client_id and spec.url:
+        # Pre-registered clients still need an issuer; the SDK discovers it when unset
+        # unless we pass RegisteredClient. For strict servers, client_id is applied via
+        # ServerSettings.client after discovery is not possible without issuer, so we
+        # pass client_id through registration_params as a hint and RegisteredClient
+        # only when the URL itself is the issuer origin. The SDK's DCR path remains
+        # the default.
+        settings = {
+            spec.url: ServerSettings(
+                client=RegisteredClient(issuer=spec.url, client_id=client_id),
+            )
+        }
+    open_url = None
+    if not open_browser:
+
+        async def _no_browser(url: str) -> None:
+            log.info("Open this URL to authorize: %s", url)
+
+        open_url = _no_browser
+    return BrowserAuth(
+        "mcptidy",
+        store=store,
+        redirect_uri=redirect_uri,
+        server_settings=settings,
+        open_url=open_url,
+    )
+
+
+@asynccontextmanager
+async def connect_spec(
+    spec: ServerSpec,
+    *,
+    timeout: float = DEFAULT_TIMEOUT,
+    oauth: bool = False,
+    client_id: str | None = None,
+    redirect_port: int | None = None,
+    store: KeyringOAuthStore | None = None,
+    open_browser: bool = True,
+) -> AsyncIterator[Client]:
+    if spec.transport == "stdio":
+        if not spec.command:
+            raise UpstreamError(f"{spec.name}: missing command")
+        params = StdioServerParameters(
+            command=resolve_stdio_command(spec.command),
+            args=spec.args,
+            env=merged_stdio_env(spec.env),
+            cwd=spec.cwd,
+        )
+        client = Client(params, read_timeout_seconds=timeout)
+    elif spec.url:
+        auth = None
+        if spec.headers and _header_bearer(spec.headers):
+            auth = BearerAuth(_header_bearer(spec.headers) or "")
+        elif oauth:
+            auth = build_http_auth(
+                spec,
+                oauth=True,
+                client_id=client_id,
+                redirect_port=redirect_port,
+                store=store,
+                open_browser=open_browser,
+            )
+        elif spec.headers:
+            # Non-bearer headers: use a custom transport via httpx2 client.
+            auth = None
+        client_kwargs: dict[str, Any] = {"read_timeout_seconds": timeout}
+        if auth is not None:
+            client_kwargs["auth"] = auth
+        if spec.headers and auth is None:
+            client = await _client_with_headers(spec, timeout)
+            async with client:
+                yield client
+            return
+        client = Client(spec.url, **client_kwargs)
+    else:
+        raise UpstreamError(f"{spec.name}: unsupported transport {spec.transport}")
+
+    try:
+        async with client:
+            yield client
+    except Exception as exc:
+        raise UpstreamError(f"{spec.name}: {exc}") from exc
+
+
+async def _client_with_headers(spec: ServerSpec, timeout: float) -> Client:
+    import httpx2
+    from mcp.client.streamable_http import streamable_http_client
+
+    http_client = httpx2.AsyncClient(headers=spec.headers, timeout=timeout)
+    transport = streamable_http_client(spec.url or "", http_client=http_client)
+    return Client(transport, read_timeout_seconds=timeout)
+
+
+async def list_all_tools(client: Client) -> list[Any]:
+    tools: list[Any] = []
+    cursor = None
+    while True:
+        result = await client.list_tools(cursor=cursor)
+        tools.extend(result.tools)
+        cursor = getattr(result, "next_cursor", None)
+        if not cursor:
+            break
+    return tools
+
+
+async def fetch_server_tools(
+    spec: ServerSpec,
+    *,
+    timeout: float = DEFAULT_TIMEOUT,
+    oauth: bool = False,
+) -> tuple[list[IndexedTool], list[dict[str, Any]]]:
+    async with connect_spec(spec, timeout=timeout, oauth=oauth) as client:
+        listed = await asyncio.wait_for(list_all_tools(client), timeout=timeout)
+        indexed = [tool_from_mcp(spec.name, tool) for tool in listed]
+        raw = [serialize_listed_tool(tool) for tool in listed]
+        return indexed, raw
+
+
+async def call_upstream_tool(client: Client, name: str, arguments: dict[str, Any] | None) -> Any:
+    return await client.call_tool(name, arguments or {})
