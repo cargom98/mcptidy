@@ -8,6 +8,7 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
+from mcptidy.auth_detect import http_auth_challenge
 from mcptidy.catalog import IndexedTool
 from mcptidy.config import ServerSpec, parse_server
 from mcptidy.log import get_logger
@@ -116,8 +117,7 @@ class ProxyRuntime:
         except Exception as first:
             if not self.oauth:
                 raise
-            message = str(first).lower()
-            needs_auth = any(token in message for token in ("401", "403", "unauthorized", "auth", "oauth"))
+            needs_auth = await http_auth_challenge(first, spec.url, headers=spec.headers or None)
             if not needs_auth:
                 raise
             if store is None:

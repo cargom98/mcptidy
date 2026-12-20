@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+from mcptidy.auth_detect import exception_indicates_http_auth, http_auth_challenge
 from mcptidy.config import McpConfig, is_mcptidy_entry, resolve_config
 from mcptidy.tokens import count_payload_tokens, projected_wrap_tokens, tokenizer_name
 from mcptidy.upstream import UpstreamError, fetch_server_tools
@@ -42,14 +43,23 @@ async def _audit_one(name: str, spec: Any, timeout: float) -> dict[str, Any]:
         row["fallback"] = counted.fallback
     except Exception as exc:
         message = str(exc)
-        lowered = message.lower()
-        if any(token in lowered for token in ("401", "403", "unauthorized", "auth", "oauth")):
+        needs_auth = False
+        if spec.is_http:
+            needs_auth = await http_auth_challenge(
+                exc,
+                spec.url,
+                timeout=min(timeout, 5.0),
+                headers=spec.headers or None,
+            )
+        elif exception_indicates_http_auth(exc):
+            needs_auth = True
+        if needs_auth:
             row["status"] = "auth_required"
             row["error"] = f"needs authentication: {message}"
         else:
             row["status"] = "error"
             row["error"] = message
-        if isinstance(exc, UpstreamError):
+        if isinstance(exc, UpstreamError) and row["status"] != "auth_required":
             row["error"] = str(exc)
     return row
 
