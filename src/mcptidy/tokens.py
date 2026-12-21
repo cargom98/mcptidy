@@ -62,14 +62,15 @@ def count_payload_tokens(payload: Any) -> TokenCount:
 
 META_SEARCH_TOOL = {
     "name": "search_tools",
-    "description": (
-        "Search wrapped MCP tools by keyword. Returns compact matches: name, server, "
-        "one-line summary, and a short parameter signature."
-    ),
+    "description": "Search wrapped MCP tools. An empty query lists wrapped servers.",
     "inputSchema": {
         "type": "object",
         "properties": {
-            "query": {"type": "string", "description": "Natural language or identifier query"},
+            "query": {
+                "type": "string",
+                "description": "Keyword query; empty lists wrapped servers",
+                "default": "",
+            },
             "limit": {"type": "integer", "description": "Maximum matches to return", "default": 5},
             "server": {
                 "type": ["string", "null"],
@@ -77,7 +78,6 @@ META_SEARCH_TOOL = {
                 "default": None,
             },
         },
-        "required": ["query"],
     },
 }
 

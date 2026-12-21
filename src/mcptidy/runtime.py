@@ -20,6 +20,9 @@ from mcptidy.wrap import load_profile
 
 log = get_logger("mcptidy.runtime")
 
+_ERROR_SNIPPET = 80
+_SEARCH_LIMIT_MAX = 25
+
 
 def _load_embedder(mode: str):
     if mode != "hybrid":
@@ -136,8 +139,67 @@ class ProxyRuntime:
             return matches[0]
         return None
 
-    async def search_tools(self, query: str, limit: int = 5, server: str | None = None) -> str:
-        matches = await self.engine.search(query, limit=limit, server=server)
+    def tool_count(self, server: str) -> int:
+        return sum(1 for tool in self.tools.values() if tool.server == server)
+
+    def server_status_label(self, name: str) -> str:
+        count = self.tool_count(name)
+        noun = "tool" if count == 1 else "tools"
+        if name in self.errors:
+            return f"{name} ({count} {noun}, unavailable: {_short_error(self.errors[name])})"
+        if name in self._clients:
+            return f"{name} ({count} {noun}, connected)"
+        return f"{name} ({count} {noun}, unavailable)"
+
+    def format_instructions(self) -> str:
+        parts = ["Search tools with search_tools, then invoke them with call_tool."]
+        if self.servers:
+            catalog = "; ".join(self.server_status_label(name) for name in self.servers)
+            parts.append(f"Wrapped servers: {catalog}.")
+        parts.append(
+            'Call search_tools with an empty query to list wrapped servers, or pass server="<name>" to filter.'
+        )
+        return " ".join(parts)
+
+    def format_server_catalog(self) -> str:
+        if not self.servers:
+            return "No wrapped servers are configured."
+        lines = ["Wrapped servers:"]
+        for name in self.servers:
+            lines.append(f"- {self.server_status_label(name)}")
+        lines.append('Filter with server="<name>" or search with keywords.')
+        return "\n".join(lines)
+
+    def _normalize_limit(self, limit: int) -> int:
+        return max(1, min(int(limit), _SEARCH_LIMIT_MAX))
+
+    def _list_server_tools(self, server: str, limit: int) -> str:
+        if server not in self.servers:
+            known = ", ".join(self.servers) or "(none)"
+            return f"Unknown server {server!r}. Wrapped servers: {known}."
+        if server in self.errors:
+            return f"Server {server!r} is unavailable: {self.errors[server]}"
+        tools = sorted((tool for tool in self.tools.values() if tool.server == server), key=lambda tool: tool.name)
+        if not tools:
+            return f"{server} is connected with 0 tools."
+        shown = tools[: self._normalize_limit(limit)]
+        text = format_search_results(shown)
+        remaining = len(tools) - len(shown)
+        if remaining:
+            text += (
+                f"\n\nShowing {len(shown)} of {len(tools)} tools on {server}. "
+                "Search with keywords to narrow results."
+            )
+        return text
+
+    async def search_tools(self, query: str = "", limit: int = 5, server: str | None = None) -> str:
+        query = "" if query is None else str(query)
+        server_name = None if server is None else str(server).strip() or None
+        if not query.strip():
+            if server_name is None:
+                return self.format_server_catalog()
+            return self._list_server_tools(server_name, limit)
+        matches = await self.engine.search(query, limit=limit, server=server_name)
         text = format_search_results(matches)
         if self.errors:
             failed = ", ".join(f"{name} ({err})" for name, err in self.errors.items())
@@ -198,12 +260,19 @@ def servers_from_profile(profile: str) -> dict[str, ServerSpec]:
     return {name: parse_server(name, raw) for name, raw in wrapped.items()}
 
 
+def _short_error(message: str, limit: int = _ERROR_SNIPPET) -> str:
+    text = " ".join(str(message).split())
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1].rstrip() + "…"
+
+
 def build_mcp_server(runtime: ProxyRuntime) -> MCPServer:
-    mcp = MCPServer("mcptidy", instructions="Search tools with search_tools, then invoke them with call_tool.")
+    mcp = MCPServer("mcptidy", instructions=runtime.format_instructions())
 
     @mcp.tool(name="search_tools")
-    async def search_tools(query: str, limit: int = 5, server: str | None = None) -> str:
-        """Search wrapped MCP tools. Returns compact matches with name, server, summary, and signature."""
+    async def search_tools(query: str = "", limit: int = 5, server: str | None = None) -> str:
+        """Search wrapped MCP tools. An empty query lists wrapped servers."""
         return await runtime.search_tools(query, limit=limit, server=server)
 
     @mcp.tool(name="call_tool")
