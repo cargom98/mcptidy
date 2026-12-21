@@ -42,6 +42,11 @@ def build_parser() -> argparse.ArgumentParser:
     wrap.add_argument("--only", help="Comma-separated server names to wrap")
     wrap.add_argument("--exclude", help="Comma-separated server names to leave untouched")
     wrap.add_argument("--dry-run", action="store_true", help="Print the diff without writing files")
+    wrap.add_argument(
+        "--require-search",
+        action="store_true",
+        help="Write --require-search into the generated mcptidy serve args",
+    )
 
     unwrap = sub.add_parser("unwrap", help="Restore the original mcp.json from a saved profile")
     _add_config_flags(unwrap)
@@ -50,6 +55,11 @@ def build_parser() -> argparse.ArgumentParser:
     serve = sub.add_parser("serve", help="Run the stdio proxy for a wrapped profile")
     serve.add_argument("--profile", required=True, help="Profile written by wrap")
     serve.add_argument("--mode", choices=("bm25", "hybrid"), default="bm25")
+    serve.add_argument(
+        "--require-search",
+        action="store_true",
+        help="Reject call_tool until search_tools has returned that tool",
+    )
 
     proxy = sub.add_parser("proxy", help="Proxy one remote HTTP/OAuth MCP server over stdio")
     proxy.add_argument("url", help="Remote MCP server URL")
@@ -58,6 +68,11 @@ def build_parser() -> argparse.ArgumentParser:
     proxy.add_argument("--name", dest="slug", help="Short name for this upstream")
     proxy.add_argument("--mode", choices=("bm25", "hybrid"), default="bm25")
     proxy.add_argument("--no-oauth", action="store_true", help="Skip OAuth and connect without browser login")
+    proxy.add_argument(
+        "--require-search",
+        action="store_true",
+        help="Reject call_tool until search_tools has returned that tool",
+    )
 
     auth = sub.add_parser("auth", help="Inspect or clear stored OAuth sessions")
     auth_sub = auth.add_subparsers(dest="auth_command", required=True)
@@ -113,6 +128,7 @@ async def _cmd_wrap(args: argparse.Namespace) -> int:
         only=parse_name_list(args.only),
         exclude=parse_name_list(args.exclude),
         dry_run=args.dry_run,
+        require_search=args.require_search,
     )
     if args.dry_run:
         sys.stdout.write(result["diff"] or "(no diff)\n")
@@ -138,7 +154,7 @@ async def _cmd_serve(args: argparse.Namespace) -> int:
     from mcptidy.runtime import ProxyRuntime, run_stdio, servers_from_profile
 
     servers = servers_from_profile(args.profile)
-    runtime = ProxyRuntime(servers, mode=args.mode, oauth=True)
+    runtime = ProxyRuntime(servers, mode=args.mode, oauth=True, require_search=args.require_search)
     await run_stdio(runtime)
     return 0
 
@@ -156,6 +172,7 @@ async def _cmd_proxy(args: argparse.Namespace) -> int:
         client_id=args.client_id,
         redirect_port=args.redirect_port,
         target_name=slug,
+        require_search=args.require_search,
     )
     await run_stdio(runtime)
     return 0

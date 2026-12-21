@@ -47,6 +47,7 @@ class ProxyRuntime:
         redirect_port: int | None = None,
         open_browser: bool = True,
         target_name: str | None = None,
+        require_search: bool = False,
     ) -> None:
         self.servers = servers
         self.mode = mode if mode in {"bm25", "hybrid"} else "bm25"
@@ -55,11 +56,15 @@ class ProxyRuntime:
         self.redirect_port = redirect_port
         self.open_browser = open_browser
         self.target_name = target_name
+        self.require_search = require_search
         self.engine = SearchEngine(mode=self.mode, embedder=_load_embedder(self.mode))
         self.tools: dict[str, IndexedTool] = {}
         self._clients: dict[str, Any] = {}
         self._stack = AsyncExitStack()
         self.errors: dict[str, str] = {}
+        # Canonical (server, tool) pairs returned by search_tools in this process,
+        # which is one MCP session for the stdio proxy.
+        self._discovered: set[tuple[str, str]] = set()
 
     async def start(self) -> None:
         store = None
@@ -159,6 +164,13 @@ class ProxyRuntime:
         parts.append(
             'Call search_tools with an empty query to list wrapped servers, or pass server="<name>" to filter.'
         )
+        if self.require_search:
+            parts.append(
+                "Search-first mode is required. call_tool rejects any tool this session has not seen "
+                "in search_tools results. An empty search lists servers and does not authorize a call. "
+                "Pass a keyword query or a server name, then use the exact tool name and input schema "
+                "from that result."
+            )
         return " ".join(parts)
 
     def format_server_catalog(self) -> str:
@@ -183,6 +195,7 @@ class ProxyRuntime:
         if not tools:
             return f"{server} is connected with 0 tools."
         shown = tools[: self._normalize_limit(limit)]
+        self._mark_discovered(shown)
         text = format_search_results(shown)
         remaining = len(tools) - len(shown)
         if remaining:
@@ -200,6 +213,7 @@ class ProxyRuntime:
                 return self.format_server_catalog()
             return self._list_server_tools(server_name, limit)
         matches = await self.engine.search(query, limit=limit, server=server_name)
+        self._mark_discovered(matches)
         text = format_search_results(matches)
         if self.errors:
             failed = ", ".join(f"{name} ({err})" for name, err in self.errors.items())
@@ -214,9 +228,17 @@ class ProxyRuntime:
                 return "arguments must be a JSON object, not a raw string"
         tool = self.resolve_tool(tool_name)
         if tool is None:
+            if self.require_search:
+                return (
+                    f"Unknown tool {tool_name!r}. "
+                    "Run search_tools with a keyword query or a server name to inspect the exact "
+                    "tool name and input schema before calling call_tool."
+                )
             suggestions = await self.engine.search(tool_name, limit=5)
             hint = format_search_results(suggestions)
             return f"Unknown tool {tool_name!r}. Closest matches:\n{hint}"
+        if self.require_search and (tool.server, tool.name) not in self._discovered:
+            return _undiscovered_tool_message(tool)
         errors = validate_arguments(tool.input_schema, arguments)
         if errors:
             return format_schema_hint(tool.qualified_name, tool.input_schema, errors)
@@ -228,6 +250,20 @@ class ProxyRuntime:
         except Exception as exc:
             return f"Upstream call failed for {tool.qualified_name}: {exc}"
         return _render_call_result(result)
+
+    def _mark_discovered(self, tools: list[IndexedTool]) -> None:
+        for tool in tools:
+            self._discovered.add((tool.server, tool.name))
+
+
+def _undiscovered_tool_message(tool: IndexedTool) -> str:
+    return (
+        f"Tool {tool.qualified_name!r} has not been discovered in this session. "
+        "Run search_tools first with a keyword query or a server name to inspect the exact "
+        "tool name and input schema before calling call_tool. "
+        f"For example: search_tools(query={tool.name!r}) or search_tools(server={tool.server!r}). "
+        "An empty search_tools() only lists wrapped servers and does not authorize a call."
+    )
 
 
 def _render_call_result(result: Any) -> str:

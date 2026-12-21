@@ -149,3 +149,36 @@ def test_cli_wrap_dry_run(tmp_path, mcptidy_home, python_cmd, capsys, monkeypatc
 
 async def _async_counts(counts):
     return counts
+
+
+def test_cli_wrap_require_search_persists_and_unwraps(tmp_path, mcptidy_home, python_cmd, monkeypatch):
+    config = tmp_path / "mcp.json"
+    original = {"noisy": _stdio_server(python_cmd, 4, "noisy"), "tiny": _stdio_server(python_cmd, 1, "tiny")}
+    _write_config(config, original)
+    monkeypatch.setattr(
+        "mcptidy.wrap.count_tools_for_wrap",
+        lambda config: _async_counts({"noisy": 4, "tiny": 1}),
+    )
+    code = main(
+        ["wrap", "--config", str(config), "--min-tools", "1", "--require-search", "--profile", "strict"]
+    )
+    assert code == 0
+    wrapped = json.loads(config.read_text(encoding="utf-8"))
+    assert wrapped["mcpServers"]["mcptidy"]["args"] == [
+        "mcptidy",
+        "serve",
+        "--profile",
+        "strict",
+        "--require-search",
+    ]
+    assert "noisy" not in wrapped["mcpServers"]
+    assert "tiny" not in wrapped["mcpServers"]
+    profile = json.loads(profile_path("strict").read_text(encoding="utf-8"))
+    assert profile["require_search"] is True
+    unwrap_code = main(["unwrap", "--config", str(config), "--profile", "strict"])
+    assert unwrap_code == 0
+    restored = json.loads(config.read_text(encoding="utf-8"))
+    assert "mcptidy" not in restored["mcpServers"]
+    assert restored["mcpServers"]["noisy"]["args"] == original["noisy"]["args"]
+    assert restored["mcpServers"]["tiny"]["args"] == original["tiny"]["args"]
+    assert "--require-search" not in json.dumps(restored)

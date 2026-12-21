@@ -70,6 +70,80 @@ async def test_fastmcp_apikey_oauth_style_composition():
         assert "ok" in _text(result)
 
 
+@pytest.mark.asyncio
+async def test_fastmcp_require_search_gates_call_tool():
+    mcp = FastMCP("billing", instructions="Be careful.")
+
+    @mcp.tool
+    def whoami() -> str:
+        """Return the caller identity."""
+        return "ok"
+
+    @mcp.tool
+    def delete_invoice(invoice_id: str) -> str:
+        """Delete an invoice by id."""
+        return f"deleted:{invoice_id}"
+
+    @mcp.tool
+    def getUserProfile(user_id: str) -> str:
+        """Fetch a user profile."""
+        return f"profile:{user_id}"
+
+    enable_mcptidy(mcp, require_search=True, always_visible=["whoami"])
+    assert mcp.instructions is not None
+    assert mcp.instructions.startswith("Be careful.")
+    assert "Search-first mode is required" in mcp.instructions
+    async with Client(mcp) as client:
+        pinned = await client.call_tool("call_tool", {"tool_name": "whoami", "arguments": {}})
+        assert "ok" in _text(pinned)
+        blocked = await client.call_tool(
+            "call_tool",
+            {"tool_name": "delete_invoice", "arguments": {"invoice_id": "inv_1"}},
+        )
+        blocked_text = _text(blocked)
+        assert "has not been discovered" in blocked_text
+        assert "search_tools" in blocked_text
+        assert "deleted:" not in blocked_text
+        catalog = _text(await client.call_tool("search_tools", {}))
+        assert "billing" in catalog
+        assert "delete_invoice" not in catalog
+        assert "getUserProfile" not in catalog
+        still = _text(
+            await client.call_tool(
+                "call_tool",
+                {"tool_name": "delete_invoice", "arguments": {"invoice_id": "inv_1"}},
+            )
+        )
+        assert "deleted:" not in still
+        found = _text(await client.call_tool("search_tools", {"query": "delete_invoice", "limit": 1}))
+        assert "delete_invoice" in found
+        assert "getUserProfile" not in found
+        deleted = _text(
+            await client.call_tool(
+                "call_tool",
+                {"tool_name": "delete_invoice", "arguments": {"invoice_id": "inv_1"}},
+            )
+        )
+        assert "deleted:inv_1" in deleted
+        profile_blocked = _text(
+            await client.call_tool(
+                "call_tool",
+                {"tool_name": "getUserProfile", "arguments": {"user_id": "u1"}},
+            )
+        )
+        assert "has not been discovered" in profile_blocked
+        assert "profile:" not in profile_blocked
+        listed = _text(await client.call_tool("search_tools", {"query": "", "server": "billing"}))
+        assert "getUserProfile" in listed
+        profile = _text(
+            await client.call_tool(
+                "call_tool",
+                {"tool_name": "getUserProfile", "arguments": {"user_id": "u1"}},
+            )
+        )
+        assert "profile:u1" in profile
+
+
 def _text(result) -> str:
     parts = []
     for block in getattr(result, "content", None) or []:

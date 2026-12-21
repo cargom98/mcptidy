@@ -4,6 +4,7 @@ import pytest
 from mcp import Client
 
 from mcptidy.catalog import IndexedTool
+from mcptidy.cli import main
 from mcptidy.config import ServerSpec
 from mcptidy.runtime import ProxyRuntime, build_mcp_server
 
@@ -103,3 +104,127 @@ async def test_tools_list_still_exposes_exactly_two_tools():
         filtered = await client.call_tool("search_tools", {"query": "", "server": "billing"})
         filtered_text = "".join(getattr(block, "text", "") or "" for block in (filtered.content or []))
         assert "billing/delete_invoice" in filtered_text
+
+
+class _FakeUpstream:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict]] = []
+
+    async def call_tool(self, name: str, arguments: dict) -> object:
+        self.calls.append((name, dict(arguments)))
+        block = type("Block", (), {"text": f"called:{name}"})()
+        return type("Result", (), {"content": [block], "structured_content": None})()
+
+
+def _strict_runtime() -> tuple[ProxyRuntime, _FakeUpstream]:
+    upstream = _FakeUpstream()
+    runtime = ProxyRuntime(
+        {"github": _spec("github"), "billing": _spec("billing")},
+        require_search=True,
+    )
+    tools = [
+        _tool("github", "create_issue", "Create a GitHub issue"),
+        _tool("github", "list_pull_requests", "List pull requests"),
+        _tool("billing", "delete_invoice", "Delete an invoice by id"),
+    ]
+    runtime.tools = {tool.qualified_name: tool for tool in tools}
+    runtime.engine.build(tools)
+    runtime._clients = {"github": upstream, "billing": upstream}
+    return runtime, upstream
+
+
+@pytest.mark.asyncio
+async def test_require_search_off_allows_direct_call():
+    upstream = _FakeUpstream()
+    runtime = _runtime_with_servers()
+    runtime._clients = {"github": upstream, "billing": upstream}
+    result = await runtime.call_tool("billing/delete_invoice", {"id": "inv_1"})
+    assert result == "called:delete_invoice"
+    assert upstream.calls == [("delete_invoice", {"id": "inv_1"})]
+
+
+@pytest.mark.asyncio
+async def test_require_search_rejects_undiscovered_without_upstream_call():
+    runtime, upstream = _strict_runtime()
+    blocked = await runtime.call_tool("billing/delete_invoice", {"id": "inv_1"})
+    assert "has not been discovered" in blocked
+    assert "search_tools" in blocked
+    assert "invoice_id" not in blocked
+    assert "id:" not in blocked
+    assert upstream.calls == []
+    unknown = await runtime.call_tool("billing/missing_tool", {"id": "x"})
+    assert "Unknown tool" in unknown
+    assert "search_tools" in unknown
+    assert "create_issue(" not in unknown
+    assert upstream.calls == []
+
+
+@pytest.mark.asyncio
+async def test_empty_search_does_not_unlock_tools():
+    runtime, upstream = _strict_runtime()
+    catalog = await runtime.search_tools()
+    blank = await runtime.search_tools(query="", server=None)
+    whitespace = await runtime.search_tools("   ")
+    assert catalog == blank == whitespace
+    assert "github" in catalog
+    assert "billing" in catalog
+    assert "create_issue" not in catalog
+    assert "delete_invoice" not in catalog
+    blocked = await runtime.call_tool("delete_invoice", {"id": "inv_1"})
+    assert "has not been discovered" in blocked
+    assert upstream.calls == []
+
+
+@pytest.mark.asyncio
+async def test_query_and_server_search_unlock_returned_tools():
+    runtime, upstream = _strict_runtime()
+    found = await runtime.search_tools("create_issue", limit=1)
+    assert "github/create_issue" in found
+    assert "delete_invoice" not in found
+    assert "list_pull_requests" not in found
+    created = await runtime.call_tool("create_issue", {"id": "i1"})
+    assert created == "called:create_issue"
+    still_locked = await runtime.call_tool("billing/delete_invoice", {"id": "inv_1"})
+    assert "has not been discovered" in still_locked
+    listed = await runtime.search_tools(server="billing")
+    assert "billing/delete_invoice" in listed
+    assert "github/create_issue" not in listed
+    deleted = await runtime.call_tool("billing/delete_invoice", {"id": "inv_1"})
+    assert deleted == "called:delete_invoice"
+    partial = await runtime.search_tools(query="", server="github", limit=1)
+    assert "github/create_issue" in partial
+    assert "github/list_pull_requests" not in partial
+    locked_rest = await runtime.call_tool("github/list_pull_requests", {"id": "1"})
+    assert "has not been discovered" in locked_rest
+    invalid = await runtime.call_tool("billing/delete_invoice", {})
+    assert "missing required argument" in invalid
+    assert upstream.calls == [
+        ("create_issue", {"id": "i1"}),
+        ("delete_invoice", {"id": "inv_1"}),
+    ]
+
+
+def test_require_search_instructions_name_the_rule():
+    runtime, _upstream = _strict_runtime()
+    text = runtime.format_instructions()
+    assert "Search-first mode is required" in text
+    assert "github" in text
+    assert "billing" in text
+    mcp = build_mcp_server(runtime)
+    assert mcp.instructions == text
+    plain = _runtime_with_servers()
+    assert "Search-first mode is required" not in plain.format_instructions()
+
+
+def test_serve_and_proxy_pass_require_search(monkeypatch):
+    seen: list[bool] = []
+
+    async def fake_run(runtime: ProxyRuntime) -> None:
+        seen.append(runtime.require_search)
+
+    monkeypatch.setattr("mcptidy.runtime.run_stdio", fake_run)
+    monkeypatch.setattr("mcptidy.runtime.servers_from_profile", lambda profile: {})
+    assert main(["serve", "--profile", "default", "--require-search"]) == 0
+    assert main(["proxy", "https://example.com/mcp", "--no-oauth", "--require-search"]) == 0
+    assert main(["serve", "--profile", "default"]) == 0
+    assert seen == [True, True, False]
