@@ -6,7 +6,7 @@ See how many tokens your MCP servers cost, then collapse the noisy ones behind t
 
 ## Installation
 
-`mcptidy` `v0.1.0` is on [PyPI](https://pypi.org/project/mcptidy/). Python 3.11+ is required.
+`mcptidy` is on [PyPI](https://pypi.org/project/mcptidy/). Python 3.11+ is required.
 
 Run it on demand with `uvx` (no permanent install):
 
