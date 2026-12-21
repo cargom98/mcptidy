@@ -95,8 +95,10 @@ The wrapped server definitions live in `~/.mcptidy/profiles/default.json` (mode 
 
 The host sees two flat-argument tools:
 
-- `search_tools(query, limit=5, server=None)` returns compact lines: qualified name, short signature, one-line summary.
+- `search_tools(query="", limit=5, server=None)` returns compact lines: qualified name, short signature, one-line summary. An empty or omitted query lists the wrapped servers with tool counts and status; pass `server="<name>"` to list tools from one server.
 - `call_tool(tool_name, arguments=None)` validates the flat argument object and dispatches to the upstream server.
+
+The MCP server `instructions` also name each wrapped server, its tool count, and whether it connected or is unavailable, so clients see the wrapped catalog as soon as they connect.
 
 Default ranking is BM25 with `snake_case` / `camelCase` splitting, fuzzy fallback for typos, and a small synonym map. `--mode hybrid` fuses BM25 with an embedder via Reciprocal Rank Fusion. If embeddings are unavailable, search falls back to BM25.
 
@@ -170,8 +172,8 @@ The script starts realistic mock MCP servers, counts exact `tools/list` tokens w
 
 | advertised tools | before wrap | after wrap (`search_tools` + `call_tool`) | saved |
 | --- | ---: | ---: | ---: |
-| 62 | 5976 | 194 | 5782 (96.8%) |
-| 102 | 9872 | 194 | 9678 (98.0%) |
+| 62 | 5976 | 185 | 5791 (96.9%) |
+| 102 | 9872 | 185 | 9687 (98.1%) |
 
 Those catalogs are the generated 60- and 100-tool servers plus two extra lookup tools on each mock. Re-run the script before citing numbers in another environment.
 

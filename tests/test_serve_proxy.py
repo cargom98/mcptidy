@@ -63,6 +63,14 @@ async def test_serve_exposes_two_tools_and_dispatches(tmp_path, mcptidy_home, py
         listed = await client.list_tools()
         names = sorted(tool.name for tool in listed.tools)
         assert names == ["call_tool", "search_tools"]
+        assert client.instructions
+        assert "alpha" in client.instructions
+        assert "beta" in client.instructions
+        catalog = await client.call_tool("search_tools", {})
+        catalog_text = _result_text(catalog)
+        assert "alpha" in catalog_text
+        assert "beta" in catalog_text
+        assert "connected" in catalog_text
         search = await client.call_tool("search_tools", {"query": "delete invoice", "limit": 5})
         text = _result_text(search)
         assert "delete_invoice" in text
@@ -77,6 +85,56 @@ async def test_serve_exposes_two_tools_and_dispatches(tmp_path, mcptidy_home, py
             {"tool_name": "alpha/alpha_delete_invoice", "arguments": {}},
         )
         assert "missing required argument" in _result_text(bad)
+
+
+@pytest.mark.asyncio
+async def test_serve_instructions_and_empty_search_include_unavailable_server(
+    tmp_path, mcptidy_home, python_cmd
+):
+    config = tmp_path / "mcp.json"
+    config.write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "alpha": _stdio_server(python_cmd, 4, "alpha"),
+                    "broken": {"command": "mcptidy-definitely-missing-binary-xyz", "args": []},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    await wrap_config(
+        config_path=str(config),
+        client=None,
+        profile="discover",
+        min_tools=1,
+        only=set(),
+        exclude=set(),
+        dry_run=False,
+        tool_counts={"alpha": 6, "broken": 20},
+    )
+    params = _mcptidy_stdio("serve", "--profile", "discover", extra_env={"MCPTIDY_HOME": str(mcptidy_home)})
+    async with Client(params, read_timeout_seconds=30) as client:
+        listed = await client.list_tools()
+        names = sorted(tool.name for tool in listed.tools)
+        assert names == ["call_tool", "search_tools"]
+        instructions = client.instructions or ""
+        assert "alpha" in instructions
+        assert "connected" in instructions
+        assert "broken" in instructions
+        assert "unavailable" in instructions
+        catalog = _result_text(await client.call_tool("search_tools", {"query": "  "}))
+        assert "alpha" in catalog
+        assert "connected" in catalog
+        assert "broken" in catalog
+        assert "unavailable" in catalog
+        listed_alpha = _result_text(
+            await client.call_tool("search_tools", {"query": "", "server": "alpha", "limit": 3})
+        )
+        assert "alpha/" in listed_alpha
+        missing = _result_text(await client.call_tool("search_tools", {"query": "", "server": "nope"}))
+        assert "Unknown server" in missing
+        assert "alpha" in missing
 
 
 @pytest.mark.asyncio
