@@ -100,6 +100,14 @@ The host sees two flat-argument tools:
 
 The MCP server `instructions` also name each wrapped server, its tool count, and whether it connected or is unavailable, so clients see the wrapped catalog as soon as they connect.
 
+`--require-search` is off by default. Turn it on and `call_tool` rejects any tool this session has not already seen from `search_tools`. An empty `search_tools()` still only lists server names. A keyword `query` and/or a `server` name returns matches and authorizes those tools. `serve` and `proxy` both accept the flag.
+
+```bash
+uvx mcptidy wrap --min-tools 1 --require-search
+```
+
+`--min-tools 1` routes every server through mcptidy. Pair that with a client rule telling the model to call `search_tools` before `call_tool` and to copy the tool name and signature from the search result. `unwrap` restores the original config.
+
 Default ranking is BM25 with `snake_case` / `camelCase` splitting, fuzzy fallback for typos, and a small synonym map. `--mode hybrid` fuses BM25 with an embedder via Reciprocal Rank Fusion. If embeddings are unavailable, search falls back to BM25.
 
 `serve` and `proxy` write logs to stderr only. stdout is MCP JSON-RPC.
@@ -109,10 +117,10 @@ Default ranking is BM25 with `snake_case` / `camelCase` splitting, fuzzy fallbac
 | Command | Purpose |
 | --- | --- |
 | `mcptidy audit [--config PATH] [--client cursor\|vscode\|claude\|kiro\|windsurf] [--json]` | Per-server tool counts, token estimates, wrap projection. One failed server does not abort the rest. |
-| `mcptidy wrap [--profile NAME] [--min-tools N] [--only s1,s2] [--exclude s1,s2] [--dry-run]` | Collapse selected servers behind one `mcptidy` entry. |
+| `mcptidy wrap [--profile NAME] [--min-tools N] [--only s1,s2] [--exclude s1,s2] [--dry-run] [--require-search]` | Collapse selected servers behind one `mcptidy` entry. `--require-search` writes that flag into the generated `serve` args. |
 | `mcptidy unwrap [--profile NAME]` | Restore the original config. |
-| `mcptidy serve --profile NAME [--mode bm25\|hybrid]` | Stdio proxy used by the rewritten `mcp.json`. |
-| `mcptidy proxy URL [--client-id ID] [--redirect-port PORT] [--name SLUG]` | One remote HTTP/OAuth server over stdio. |
+| `mcptidy serve --profile NAME [--mode bm25\|hybrid] [--require-search]` | Stdio proxy used by the rewritten `mcp.json`. `--require-search` rejects undiscovered `call_tool` names. |
+| `mcptidy proxy URL [--client-id ID] [--redirect-port PORT] [--name SLUG] [--require-search]` | One remote HTTP/OAuth server over stdio. |
 | `mcptidy auth status` / `mcptidy auth logout TARGET` | Inspect or clear keychain OAuth sessions. |
 
 Token counts use `tiktoken` `o200k_base`. If that encoding cannot be loaded, output labels a `chars/4` fallback.
@@ -125,7 +133,7 @@ Cursor and Claude Code can already defer tool definitions. The audit still repor
 - If no secure keyring backend is available, mcptidy fails closed. It does not write `tokens.json` or any other plaintext token file.
 - Wrap profiles and backups are written under `~/.mcptidy/` with user-only permissions on POSIX.
 - Static `Authorization: Bearer` headers in `mcp.json` are passed through to the upstream server.
-- Collapsing `tools/list` changes discovery, not authorization. Hidden tools remain callable by name through `call_tool`. Keep real access control on the upstream server.
+- Collapsing `tools/list` changes discovery, not authorization. Hidden tools remain callable by name through `call_tool` unless the server was started with `--require-search`, which rejects tools this session has not discovered via `search_tools`. Keep real access control on the upstream server.
 - Tool descriptions from third-party servers are untrusted model input.
 
 ## FastMCP helper
@@ -148,6 +156,8 @@ mcp.run()
 ```
 
 Install the extra with `pip install 'mcptidy[fastmcp]'`. `enable_mcptidy` subclasses FastMCP's `BaseSearchTransform` and uses mcptidy's BM25 + fuzzy ranking and compact result lines. It composes with `fastmcp-apikey-oauth`: authentication stays on `FastMCP(auth=...)`, discovery stays on the transform. mcptidy does not import or depend on `fastmcp-apikey-oauth`.
+
+`enable_mcptidy(mcp, require_search=True)` applies the same search-first rule and appends it to the server instructions. Tools passed as `always_visible` stay callable without a search. The default is off.
 
 ## Comparison
 

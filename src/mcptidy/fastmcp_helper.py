@@ -38,6 +38,51 @@ def _tool_to_indexed(tool: Any) -> IndexedTool:
     )
 
 
+_REQUIRE_SEARCH_INSTRUCTIONS = (
+    "Search-first mode is required. Call search_tools with a keyword query or a server name "
+    "and read the exact tool name and input schema before calling call_tool. "
+    "An empty search_tools() only lists servers and does not authorize a call."
+)
+
+
+def _fastmcp_server_name(ctx: Any) -> str:
+    server = getattr(ctx, "fastmcp", None)
+    name = getattr(server, "name", None)
+    return str(name) if name else "fastmcp"
+
+
+def _catalog_text(server_name: str, count: int) -> str:
+    noun = "tool" if count == 1 else "tools"
+    return (
+        "Wrapped servers:\n"
+        f"- {server_name} ({count} {noun})\n"
+        'Filter with server="<name>" or search with keywords. '
+        "An empty search lists servers only and does not reveal tool names or schemas."
+    )
+
+
+def _undiscovered_fastmcp_message(tool_name: str) -> str:
+    return (
+        f"Tool {tool_name!r} has not been discovered in this session. "
+        "Run search_tools first with a keyword query or a server name to inspect the exact "
+        "tool name and input schema before calling call_tool. "
+        f"For example: search_tools(query={tool_name!r}). "
+        "An empty search_tools() only lists servers and does not authorize a call."
+    )
+
+
+def _append_require_search_instructions(mcp: Any) -> None:
+    note = _REQUIRE_SEARCH_INSTRUCTIONS
+    current = getattr(mcp, "instructions", None) or ""
+    if note in str(current):
+        return
+    updated = f"{str(current).rstrip()}\n\n{note}" if str(current).strip() else note
+    try:
+        mcp.instructions = updated
+    except AttributeError:
+        return
+
+
 def _compact_results(tools: Sequence[Any]) -> str:
     lines = []
     for tool in tools:
@@ -69,6 +114,7 @@ def _build_transform_class():
             mode: str = "bm25",
             embedder: Any = None,
             synonyms: dict[str, list[str]] | None = None,
+            require_search: bool = False,
         ) -> None:
             super().__init__(
                 max_results=max_results,
@@ -80,19 +126,39 @@ def _build_transform_class():
             self._mode = mode
             self._engine = SearchEngine(synonyms=synonyms, embedder=embedder, mode=mode)
             self._by_name: dict[str, Any] = {}
+            self._require_search = require_search
+            self._discovered: set[str] = set()
 
         def _make_search_tool(self) -> Any:
             transform = self
 
             async def search_tools(
-                query: Annotated[str, "Natural language query to search for tools"],
+                query: Annotated[str, "Natural language query to search for tools"] = "",
                 limit: Annotated[int, "Maximum matches to return"] = 5,
-                server: Annotated[str | None, "Unused on a single FastMCP server"] = None,
+                server: Annotated[
+                    str | None, "Server name. On one FastMCP server, that server's name"
+                ] = None,
                 ctx: Context = None,  # type: ignore[assignment]
             ) -> str:
-                """Search for tools. Returns compact one-line matches."""
-                hidden = await transform._get_visible_tools(ctx)
-                results = await transform._search(hidden, query, limit=limit)
+                """Search for tools. An empty query lists the server without tool schemas."""
+                query_text = query.strip() if isinstance(query, str) else ""
+                server_name = server.strip() if isinstance(server, str) and server.strip() else None
+                server_label = _fastmcp_server_name(ctx)
+                catalog = await transform.get_tool_catalog(ctx)
+                if not query_text and server_name is None:
+                    return _catalog_text(server_label, len(catalog))
+                if server_name is not None and server_name != server_label:
+                    return (
+                        f"Unknown server {server_name!r}. Wrapped servers: {server_label}. "
+                        "Pass that server name or a keyword query to inspect tools."
+                    )
+                hidden = [tool for tool in catalog if tool.name not in transform._always_visible]
+                if query_text:
+                    results = list(await transform._search(hidden, query_text, limit=limit))
+                else:
+                    cap = max(1, min(int(limit), 25))
+                    results = list(hidden)[:cap]
+                transform._remember(results)
                 return _compact_results(results)
 
             return Tool.from_function(fn=search_tools, name=self._search_tool_name)
@@ -114,6 +180,12 @@ def _build_transform_class():
                     )
                 if not any(tool.name == tool_name for tool in await transform.get_tool_catalog(ctx)):
                     raise NotFoundError(f"Unknown tool: {tool_name!r}")
+                if (
+                    transform._require_search
+                    and tool_name not in transform._always_visible
+                    and tool_name not in transform._discovered
+                ):
+                    return _undiscovered_fastmcp_message(tool_name)
                 return await ctx.fastmcp.call_tool(tool_name, arguments)
 
             return Tool.from_function(fn=call_tool, name=self._call_tool_name)
@@ -126,6 +198,12 @@ def _build_transform_class():
             matches = await self._engine.search(query, limit=cap)
             return [self._by_name[item.name] for item in matches if item.name in self._by_name]
 
+        def _remember(self, tools: Sequence[Any]) -> None:
+            for tool in tools:
+                name = getattr(tool, "name", None)
+                if isinstance(name, str) and name:
+                    self._discovered.add(name)
+
     return McptidySearchTransformImpl
 
 
@@ -135,9 +213,17 @@ def enable_mcptidy(mcp: Any, **options: Any) -> Any:
     Composes with ``fastmcp-apikey-oauth`` because authentication stays on
     ``FastMCP(auth=...)`` and discovery stays on this transform. There is no
     import or runtime dependency on ``fastmcp-apikey-oauth``.
+
+    ``require_search=True`` rejects ``call_tool`` until ``search_tools`` has
+    returned that tool, and appends the requirement to the server instructions.
+    Tools passed in ``always_visible`` stay callable without a search. The
+    default is off.
     """
 
+    require_search = bool(options.get("require_search", False))
     transform_cls = _build_transform_class()
     transform = transform_cls(**options)
     mcp.add_transform(transform)
+    if require_search:
+        _append_require_search_instructions(mcp)
     return transform
