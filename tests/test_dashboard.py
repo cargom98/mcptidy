@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import json
+import os
 import socket
 import threading
 import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
-from mcptidy.dashboard import DASHBOARD_HOST, LocalDashboardServer, snapshot
+from mcptidy.dashboard import DASHBOARD_HOST, LocalDashboardServer, _pid_alive, snapshot
 from mcptidy.monitor import UsageMonitor, events_path_for
 from mcptidy.paths import ensure_private_dir, profile_path, usage_dir, write_private_file
 
@@ -134,6 +135,11 @@ def test_dashboard_sse_sends_snapshot(mcptidy_home):
         httpd.shutdown()
         httpd.server_close()
         thread.join(timeout=2)
+
+
+def test_pid_alive_does_not_kill_current_process():
+    assert _pid_alive(os.getpid()) is True
+    assert _pid_alive(0) is False
 
 
 def test_snapshot_helpers_read_usage_files(mcptidy_home):

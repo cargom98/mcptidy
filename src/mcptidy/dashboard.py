@@ -67,6 +67,8 @@ def load_events(limit: int | None = None) -> list[dict[str, Any]]:
 def _pid_alive(pid: int) -> bool:
     if pid <= 0:
         return False
+    if os.name == "nt":
+        return _windows_pid_alive(pid)
     try:
         os.kill(pid, 0)
     except OSError:
@@ -74,6 +76,24 @@ def _pid_alive(pid: int) -> bool:
     except SystemError:
         return False
     return True
+
+
+def _windows_pid_alive(pid: int) -> bool:
+    """Return whether pid is running. Never use os.kill here: on Windows it terminates the process."""
+
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    process_query_limited_information = 0x1000
+    still_active = 259
+    handle = kernel32.OpenProcess(process_query_limited_information, False, pid)
+    if not handle:
+        return False
+    exit_code = wintypes.DWORD()
+    ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
+    kernel32.CloseHandle(handle)
+    return bool(ok) and exit_code.value == still_active
 
 
 def load_live_sessions() -> list[dict[str, Any]]:
@@ -92,7 +112,7 @@ def load_live_sessions() -> list[dict[str, Any]]:
         updated = _parse_ts(str(payload.get("updated_at") or ""))
         age = (now - updated).total_seconds() if updated else _STALE_SECONDS + 1
         pid = int(payload.get("pid") or 0)
-        live = age <= _STALE_SECONDS and (_pid_alive(pid) or os.name == "nt")
+        live = age <= _STALE_SECONDS and _pid_alive(pid)
         payload["live"] = live
         payload["age_seconds"] = int(age) if updated else None
         if live:
@@ -430,7 +450,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     self.wfile.write(b": keepalive\n\n")
                     self.wfile.flush()
                 time.sleep(1)
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
             return
 
 
