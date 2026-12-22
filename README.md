@@ -35,6 +35,32 @@ Optional extras:
 pip install 'mcptidy[fastmcp]'
 ```
 
+## Updating
+
+Restarting the MCP client alone does not pick up a new release. Refresh the package first, then restart.
+
+`mcptidy wrap` writes `uvx` into `mcp.json`. After the first run, `uvx mcptidy` keeps using the cached version. Refresh that cache once:
+
+```bash
+uvx mcptidy@latest --version
+```
+
+If mcptidy was installed with `uv tool install mcptidy`, `uvx` uses that installed copy. `uvx mcptidy@latest` runs the new release for that one command, but later `uvx mcptidy` still uses the installed copy. Upgrade it with:
+
+```bash
+uv tool upgrade mcptidy
+```
+
+If the CLI was installed with pip:
+
+```bash
+pip install -U mcptidy
+```
+
+Then fully restart the MCP client. Check the version with `uvx mcptidy --version` or `mcptidy --version`.
+
+Older wrapped configs whose `serve` args omit `--mode` pick up the hybrid default after upgrade, the same way omitted `--require-search` and `--monitor` pick up those defaults. Opt out with `--mode bm25`.
+
 ## 60-second quickstart
 
 ```bash
