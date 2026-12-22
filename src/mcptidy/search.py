@@ -18,7 +18,8 @@ log = get_logger("mcptidy.search")
 _SPLIT = re.compile(r"[^A-Za-z0-9]+")
 _CAMEL = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|[0-9]+")
 
-DEFAULT_SYNONYMS: dict[str, list[str]] = {
+# Directed seed map from earlier releases. Values that were not keys never expanded.
+_SEED_SYNONYMS: dict[str, list[str]] = {
     "remove": ["delete", "destroy", "drop"],
     "delete": ["remove", "destroy", "drop"],
     "fetch": ["get", "retrieve", "read"],
@@ -28,6 +29,57 @@ DEFAULT_SYNONYMS: dict[str, list[str]] = {
     "update": ["edit", "modify", "patch", "set"],
     "find": ["search", "query", "lookup"],
 }
+
+# Extra bidirectional groups for common tool-search wording.
+_SYNONYM_GROUPS: tuple[frozenset[str], ...] = (
+    frozenset({"folder", "directory"}),
+    frozenset({"picture", "screenshot"}),
+    frozenset({"webpage", "website", "url"}),
+    frozenset({"copy", "duplicate"}),
+    frozenset({"erase", "delete"}),
+    frozenset({"rename", "move"}),
+)
+
+# Reverse edges onto these tokens caused unrelated tools to match in measurement
+# (search↔list, read↔get). Keep the original forward expansions only.
+_BLOCK_REVERSE = frozenset({"search", "read", "index"})
+
+NAME_BOOST = 0.5
+FUZZY_BLEND = 0.5
+FUZZY_MIN = 0.62
+
+
+def build_synonym_map(
+    seed: dict[str, list[str]] | None = None,
+    groups: Sequence[frozenset[str]] | None = None,
+    block_reverse: frozenset[str] | None = None,
+) -> dict[str, list[str]]:
+    """Return a synonym map with reverse edges for seed values, plus extra groups."""
+
+    seed = _SEED_SYNONYMS if seed is None else seed
+    groups = _SYNONYM_GROUPS if groups is None else groups
+    blocked = _BLOCK_REVERSE if block_reverse is None else block_reverse
+    out: dict[str, list[str]] = {key: list(values) for key, values in seed.items()}
+    for key, values in seed.items():
+        for value in values:
+            if value in blocked:
+                continue
+            bucket = out.setdefault(value, [])
+            if key != value and key not in bucket:
+                bucket.append(key)
+    for group in groups:
+        members = sorted(group)
+        for term in members:
+            bucket = out.setdefault(term, [])
+            for other in members:
+                if other != term and other not in bucket:
+                    bucket.append(other)
+    return out
+
+
+DEFAULT_SYNONYMS: dict[str, list[str]] = build_synonym_map()
+# v0.2.0 map, kept so the hit-rate ablation can score the previous synonym behavior.
+LEGACY_SYNONYMS: dict[str, list[str]] = {key: list(values) for key, values in _SEED_SYNONYMS.items()}
 
 
 class Embedder(Protocol):
@@ -102,14 +154,56 @@ class BM25Index:
             score += idf * (freq * (self.k1 + 1) / denom)
         return score
 
-    def query(self, query: str, limit: int, synonyms: dict[str, list[str]] | None = None) -> list[tuple[int, float]]:
+    def score_all(self, query: str, synonyms: dict[str, list[str]] | None = None) -> list[float]:
         tokens = tokenize(query, synonyms)
         if not tokens or not self._docs:
-            return []
-        scored = [(i, self.score(tokens, i)) for i in range(self._N)]
-        scored = [item for item in scored if item[1] > 0]
+            return [0.0] * self._N
+        return [self.score(tokens, i) for i in range(self._N)]
+
+    def query(self, query: str, limit: int, synonyms: dict[str, list[str]] | None = None) -> list[tuple[int, float]]:
+        scored = [(i, score) for i, score in enumerate(self.score_all(query, synonyms)) if score > 0]
         scored.sort(key=lambda item: item[1], reverse=True)
         return scored[:limit]
+
+
+def _damerau_leq(a: str, b: str, max_dist: int) -> int:
+    """Damerau-Levenshtein distance, or max_dist+1 if farther / length gap is large."""
+
+    if a == b:
+        return 0
+    la, lb = len(a), len(b)
+    if abs(la - lb) > max_dist:
+        return max_dist + 1
+    prev2: list[int] | None = None
+    prev = list(range(lb + 1))
+    for i, ca in enumerate(a, start=1):
+        curr = [i] + [0] * lb
+        row_min = curr[0]
+        for j, cb in enumerate(b, start=1):
+            cost = 0 if ca == cb else 1
+            curr[j] = min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost)
+            if prev2 is not None and i > 1 and j > 1 and ca == b[j - 2] and a[i - 2] == cb:
+                curr[j] = min(curr[j], prev2[j - 2] + 1)
+            row_min = min(row_min, curr[j])
+        if row_min > max_dist:
+            return max_dist + 1
+        prev2, prev = prev, curr
+    return prev[lb]
+
+
+def _token_closeness(query_token: str, name_token: str) -> float:
+    if query_token == name_token:
+        return 1.0
+    if min(len(query_token), len(name_token)) < 3:
+        return 0.0
+    if abs(len(query_token) - len(name_token)) > 2:
+        return 0.0
+    max_dist = 1 if max(len(query_token), len(name_token)) <= 5 else 2
+    dist = _damerau_leq(query_token, name_token, max_dist)
+    if dist <= max_dist:
+        return 1.0 - dist / max(len(query_token), len(name_token))
+    ratio = SequenceMatcher(None, query_token, name_token).ratio()
+    return ratio if ratio >= 0.8 else 0.0
 
 
 def _fuzzy_score(query: str, tool: IndexedTool) -> float:
@@ -134,6 +228,30 @@ def _fuzzy_score(query: str, tool: IndexedTool) -> float:
     return best
 
 
+def _typo_name_score(query: str, tool: IndexedTool) -> float:
+    """Score query tokens against the tool name/title, rewarding near-miss typos.
+
+    Unlike ``_fuzzy_score``, an exact match on a common word such as ``file`` does
+    not by itself produce a near-perfect score for every tool that mentions it.
+    """
+
+    q_tokens = [token for token in split_identifier(query) if len(token) >= 3]
+    name_tokens = split_identifier((tool.name or "") + " " + (tool.title or ""))
+    if not q_tokens or not name_tokens:
+        return 0.0
+    total = 0.0
+    for qt in q_tokens:
+        best = 0.0
+        for nt in name_tokens:
+            best = max(best, _token_closeness(qt, nt))
+            if best >= 1.0:
+                break
+        total += best
+    coverage = total / len(q_tokens)
+    whole = SequenceMatcher(None, query.lower().strip(), tool.name.lower().replace("_", " ")).ratio()
+    return max(coverage, whole)
+
+
 def reciprocal_rank_fusion(rankings: Sequence[Sequence[str]], k: int = 60) -> list[str]:
     scores: dict[str, float] = defaultdict(float)
     for ranking in rankings:
@@ -153,19 +271,28 @@ def _cosine(a: Sequence[float], b: Sequence[float]) -> float:
     return dot / (na * nb)
 
 
+def _name_text(tool: IndexedTool) -> str:
+    return tool.name + " " + (tool.title or "")
+
+
 @dataclass
 class SearchEngine:
     tools: list[IndexedTool] = field(default_factory=list)
     synonyms: dict[str, list[str]] | None = None
     embedder: Embedder | None = None
     mode: str = "bm25"
+    name_boost: float = NAME_BOOST
+    fuzzy_blend: float = FUZZY_BLEND
     _index: BM25Index = field(default_factory=BM25Index)
+    _name_index: BM25Index = field(default_factory=BM25Index)
     _vectors: list[list[float]] | None = None
 
     def build(self, tools: Sequence[IndexedTool]) -> None:
         self.tools = list(tools)
         self._index = BM25Index()
         self._index.build([tool.searchable_text() for tool in self.tools], self.synonyms)
+        self._name_index = BM25Index()
+        self._name_index.build([_name_text(tool) for tool in self.tools], self.synonyms)
         self._vectors = None
 
     async def ensure_vectors(self) -> None:
@@ -182,30 +309,52 @@ class SearchEngine:
         pool = [tool for tool in self.tools if server is None or tool.server == server]
         if not pool:
             return []
-        # Rebuild a view over the filtered pool so BM25 ranks within the filter.
         index = self._index
-        mapping = list(range(len(self.tools)))
+        name_index = self._name_index
         if server is not None:
             index = BM25Index()
             index.build([tool.searchable_text() for tool in pool], self.synonyms)
-            mapping = [self.tools.index(tool) for tool in pool]
-        hits = index.query(query, max(limit * 3, limit), self.synonyms)
-        ranked: list[IndexedTool] = []
-        seen: set[str] = set()
-        source = pool if server is not None else self.tools
-        for idx, _score in hits:
-            tool = source[idx] if server is not None else self.tools[mapping[idx]]
-            if tool.qualified_name not in seen:
-                ranked.append(tool)
-                seen.add(tool.qualified_name)
+            name_index = BM25Index()
+            name_index.build([_name_text(tool) for tool in pool], self.synonyms)
+        return self._rank_pool(query, limit, pool, index, name_index)
+
+    def _rank_pool(
+        self,
+        query: str,
+        limit: int,
+        pool: Sequence[IndexedTool],
+        index: BM25Index,
+        name_index: BM25Index,
+    ) -> list[IndexedTool]:
+        bm25 = index.score_all(query, self.synonyms)
+        bm_max = max(bm25, default=0.0) or 1.0
+        name_scores = name_index.score_all(query, self.synonyms) if self.name_boost else [0.0] * len(pool)
+        name_max = max(name_scores, default=0.0) or 1.0
+        scored: list[tuple[float, int, IndexedTool]] = []
+        for i, tool in enumerate(pool):
+            score = bm25[i] / bm_max if bm25[i] > 0 else 0.0
+            if self.name_boost and name_scores[i] > 0:
+                score += self.name_boost * (name_scores[i] / name_max)
+            if self.fuzzy_blend:
+                typo = _typo_name_score(query, tool)
+                if typo >= FUZZY_MIN:
+                    score += self.fuzzy_blend * typo
+            if score > 0:
+                scored.append((score, i, tool))
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        ranked = [tool for _score, _i, tool in scored]
+        if self.fuzzy_blend:
+            return ranked[:limit]
+        # Legacy fallback: only fill in fuzzy hits when BM25 returned too few tools.
         if len(ranked) < limit:
+            seen = {tool.qualified_name for tool in ranked}
             fuzzy = sorted(
                 ((_fuzzy_score(query, tool), tool) for tool in pool if tool.qualified_name not in seen),
                 key=lambda item: item[0],
                 reverse=True,
             )
             for score, tool in fuzzy:
-                if score < 0.62:
+                if score < FUZZY_MIN:
                     continue
                 ranked.append(tool)
                 seen.add(tool.qualified_name)

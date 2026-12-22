@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Hit-rate benchmark for `search_tools` under `benchmarks/hit_rate/`, with realistic catalogs built from public MCP `tools/list` dumps, 138 labeled queries, and a harness that reports top-1 / top-5 / top-10 / MRR@10. The headline metric is the 98 realistic queries.
+
+### Changed
+
+- Default BM25 ranking now blends a name-token typo score into every query, instead of using fuzzy matching only when BM25 returns fewer than `limit` hits.
+- The synonym map expands seed values as well as keys, and includes common words such as `folder`/`directory`, `picture`/`screenshot`, and `webpage`/`url`. Reverse edges onto `search`, `read`, and `index` are omitted so unrelated tools do not match.
+- Tool name and title matches receive a modest extra BM25 boost (weight 0.5). Default search mode remains BM25.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added
@@ -75,6 +87,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Wrapped HTTP 401 detection for `mcp` 2.x Streamable HTTP. `proxy`, `serve`, and `audit` start OAuth when the client wraps a 401/403 in `ExceptionGroup` or `MCPError` ([#2](https://github.com/cargom98/mcptidy/pull/2)).
 
+[Unreleased]: https://github.com/cargom98/mcptidy/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/cargom98/mcptidy/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/cargom98/mcptidy/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/cargom98/mcptidy/compare/v0.1.1...v0.1.2

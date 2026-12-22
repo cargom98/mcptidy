@@ -1,0 +1,3254 @@
+[
+ {
+  "name": "n100_billing_invoice_000",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_000 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_001",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_001 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_002",
+  "description": "Search application logs. Tool n100_logs_query_002 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_003",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_003 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_004",
+  "description": "Find indexed documents. Tool n100_search_document_004 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_005",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_005 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_006",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_006 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_007",
+  "description": "Search application logs. Tool n100_logs_query_007 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_008",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_008 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_009",
+  "description": "Find indexed documents. Tool n100_search_document_009 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_010",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_010 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_011",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_011 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_012",
+  "description": "Search application logs. Tool n100_logs_query_012 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_013",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_013 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_014",
+  "description": "Find indexed documents. Tool n100_search_document_014 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_015",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_015 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_016",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_016 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_017",
+  "description": "Search application logs. Tool n100_logs_query_017 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_018",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_018 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_019",
+  "description": "Find indexed documents. Tool n100_search_document_019 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_020",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_020 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_021",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_021 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_022",
+  "description": "Search application logs. Tool n100_logs_query_022 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_023",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_023 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_024",
+  "description": "Find indexed documents. Tool n100_search_document_024 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_025",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_025 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_026",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_026 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_027",
+  "description": "Search application logs. Tool n100_logs_query_027 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_028",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_028 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_029",
+  "description": "Find indexed documents. Tool n100_search_document_029 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_030",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_030 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_031",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_031 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_032",
+  "description": "Search application logs. Tool n100_logs_query_032 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_033",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_033 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_034",
+  "description": "Find indexed documents. Tool n100_search_document_034 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_035",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_035 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_036",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_036 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_037",
+  "description": "Search application logs. Tool n100_logs_query_037 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_038",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_038 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_039",
+  "description": "Find indexed documents. Tool n100_search_document_039 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_040",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_040 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_041",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_041 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_042",
+  "description": "Search application logs. Tool n100_logs_query_042 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_043",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_043 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_044",
+  "description": "Find indexed documents. Tool n100_search_document_044 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_045",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_045 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_046",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_046 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_047",
+  "description": "Search application logs. Tool n100_logs_query_047 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_048",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_048 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_049",
+  "description": "Find indexed documents. Tool n100_search_document_049 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_050",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_050 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_051",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_051 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_052",
+  "description": "Search application logs. Tool n100_logs_query_052 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_053",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_053 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_054",
+  "description": "Find indexed documents. Tool n100_search_document_054 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_055",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_055 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_056",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_056 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_057",
+  "description": "Search application logs. Tool n100_logs_query_057 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_058",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_058 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_059",
+  "description": "Find indexed documents. Tool n100_search_document_059 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_060",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_060 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_061",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_061 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_062",
+  "description": "Search application logs. Tool n100_logs_query_062 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_063",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_063 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_064",
+  "description": "Find indexed documents. Tool n100_search_document_064 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_065",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_065 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_066",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_066 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_067",
+  "description": "Search application logs. Tool n100_logs_query_067 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_068",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_068 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_069",
+  "description": "Find indexed documents. Tool n100_search_document_069 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_070",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_070 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_071",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_071 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_072",
+  "description": "Search application logs. Tool n100_logs_query_072 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_073",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_073 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_074",
+  "description": "Find indexed documents. Tool n100_search_document_074 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_075",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_075 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_076",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_076 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_077",
+  "description": "Search application logs. Tool n100_logs_query_077 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_078",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_078 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_079",
+  "description": "Find indexed documents. Tool n100_search_document_079 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_080",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_080 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_081",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_081 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_082",
+  "description": "Search application logs. Tool n100_logs_query_082 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_083",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_083 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_084",
+  "description": "Find indexed documents. Tool n100_search_document_084 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_085",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_085 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_086",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_086 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_087",
+  "description": "Search application logs. Tool n100_logs_query_087 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_088",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_088 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_089",
+  "description": "Find indexed documents. Tool n100_search_document_089 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_090",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_090 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_091",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_091 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_092",
+  "description": "Search application logs. Tool n100_logs_query_092 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_093",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_093 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_094",
+  "description": "Find indexed documents. Tool n100_search_document_094 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_billing_invoice_095",
+  "description": "List, create, or void customer invoices. Tool n100_billing_invoice_095 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_crm_contact_096",
+  "description": "Look up or update CRM contacts. Tool n100_crm_contact_096 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_logs_query_097",
+  "description": "Search application logs. Tool n100_logs_query_097 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_tickets_ticket_098",
+  "description": "Create or comment on support tickets. Tool n100_tickets_ticket_098 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_search_document_099",
+  "description": "Find indexed documents. Tool n100_search_document_099 handles item identifiers and result limits.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item_id": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "type": "integer"
+    },
+    "dry_run": {
+     "default": false,
+     "type": "boolean"
+    }
+   }
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_getUserProfile",
+  "description": "Return a compact user profile for camelCase lookup tests.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "user_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "user_id"
+   ]
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "name": "n100_delete_invoice",
+  "description": "Delete an invoice by id.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "invoice_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "invoice_id"
+   ]
+  },
+  "outputSchema": {
+   "properties": {
+    "result": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "result"
+   ],
+   "type": "object"
+  }
+ }
+]

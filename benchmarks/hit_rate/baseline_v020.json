@@ -1,0 +1,3243 @@
+[
+ {
+  "catalog": "real73",
+  "query": "read_text_file",
+  "type": "exact_name",
+  "expected": [
+   "filesystem/read_text_file"
+  ],
+  "ranked": [
+   "filesystem/read_file",
+   "filesystem/read_media_file",
+   "filesystem/read_text_file",
+   "github/get_file_contents",
+   "filesystem/write_file",
+   "filesystem/append_file",
+   "filesystem/list_directory_with_sizes",
+   "memory/delete_observations",
+   "filesystem/read_multiple_files",
+   "filesystem/get_file_info"
+  ],
+  "rank": 3
+ },
+ {
+  "catalog": "real73",
+  "query": "git_status",
+  "type": "exact_name",
+  "expected": [
+   "git/git_status"
+  ],
+  "ranked": [
+   "git/git_status",
+   "github/get_pull_request_status",
+   "git/git_commit",
+   "git/git_reset",
+   "github/search_code",
+   "github/search_users",
+   "github/search_issues",
+   "github/get_issue",
+   "github/create_issue",
+   "github/fork_repository"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "create pull request",
+  "type": "exact_name",
+  "expected": [
+   "github/create_pull_request"
+  ],
+  "ranked": [
+   "github/create_pull_request_review",
+   "github/create_pull_request",
+   "github/create_issue",
+   "github/create_repository",
+   "github/create_branch",
+   "git/git_create_branch",
+   "github/create_or_update_file",
+   "memory/create_entities",
+   "memory/create_relations",
+   "filesystem/copy_file"
+  ],
+  "rank": 2
+ },
+ {
+  "catalog": "real73",
+  "query": "list directory",
+  "type": "exact_name",
+  "expected": [
+   "filesystem/list_directory",
+   "filesystem/list_directory_with_sizes"
+  ],
+  "ranked": [
+   "github/list_commits",
+   "github/list_issues",
+   "github/get_pull_request_files",
+   "filesystem/list_allowed_directories",
+   "git/git_branch",
+   "github/list_pull_requests",
+   "filesystem/list_directory",
+   "filesystem/list_directory_with_sizes",
+   "github/search_code",
+   "github/search_users"
+  ],
+  "rank": 7
+ },
+ {
+  "catalog": "real73",
+  "query": "search nodes",
+  "type": "exact_name",
+  "expected": [
+   "memory/search_nodes"
+  ],
+  "ranked": [
+   "memory/delete_relations",
+   "memory/read_graph",
+   "memory/search_nodes",
+   "memory/open_nodes",
+   "github/search_code",
+   "github/search_users",
+   "github/search_issues",
+   "github/search_repositories",
+   "github/list_commits",
+   "github/list_issues"
+  ],
+  "rank": 3
+ },
+ {
+  "catalog": "real73",
+  "query": "get current time",
+  "type": "exact_name",
+  "expected": [
+   "time/get_current_time"
+  ],
+  "ranked": [
+   "time/get_current_time",
+   "time/get_time_ago",
+   "github/get_issue",
+   "github/get_pull_request",
+   "github/get_pull_request_reviews",
+   "github/get_pull_request_comments",
+   "github/list_commits",
+   "github/get_pull_request_status",
+   "filesystem/get_file_info",
+   "github/get_file_contents"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "move file",
+  "type": "exact_name",
+  "expected": [
+   "filesystem/move_file"
+  ],
+  "ranked": [
+   "filesystem/move_file",
+   "github/get_file_contents",
+   "git/git_add",
+   "git/git_show",
+   "filesystem/read_file",
+   "github/create_or_update_file",
+   "filesystem/copy_file",
+   "filesystem/write_file",
+   "filesystem/append_file",
+   "git/git_diff_summary"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "git log",
+  "type": "exact_name",
+  "expected": [
+   "git/git_log"
+  ],
+  "ranked": [
+   "git/git_log",
+   "git/git_status",
+   "git/git_commit",
+   "git/git_reset",
+   "github/search_code",
+   "github/search_users",
+   "github/search_issues",
+   "github/get_issue",
+   "github/create_issue",
+   "github/fork_repository"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "delete_entities",
+  "type": "exact_name",
+  "expected": [
+   "memory/delete_entities"
+  ],
+  "ranked": [
+   "memory/delete_observations",
+   "memory/delete_entities",
+   "memory/delete_relations",
+   "filesystem/delete_file",
+   "filesystem/delete_directory",
+   "memory/create_entities",
+   "memory/create_relations",
+   "memory/add_observations",
+   "memory/read_graph",
+   "memory/search_nodes"
+  ],
+  "rank": 2
+ },
+ {
+  "catalog": "real73",
+  "query": "fork repository",
+  "type": "exact_name",
+  "expected": [
+   "github/fork_repository"
+  ],
+  "ranked": [
+   "github/fork_repository",
+   "git/git_status",
+   "git/git_commit",
+   "git/git_reset",
+   "github/get_issue",
+   "github/create_issue",
+   "github/get_pull_request",
+   "github/get_pull_request_reviews",
+   "github/get_pull_request_comments",
+   "github/list_commits"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "directory tree",
+  "type": "exact_name",
+  "expected": [
+   "filesystem/directory_tree"
+  ],
+  "ranked": [
+   "git/git_status",
+   "filesystem/list_directory",
+   "filesystem/search_files",
+   "git/git_merge",
+   "filesystem/directory_tree",
+   "git/git_diff",
+   "git/git_diff_summary",
+   "github/get_file_contents",
+   "git/git_show",
+   "git/git_diff_unstaged"
+  ],
+  "rank": 5
+ },
+ {
+  "catalog": "real73",
+  "query": "convert time",
+  "type": "exact_name",
+  "expected": [
+   "time/convert_time"
+  ],
+  "ranked": [
+   "time/convert_time",
+   "time/get_current_time",
+   "time/get_time_ago",
+   "filesystem/copy_file",
+   "filesystem/get_file_info",
+   "git/git_log",
+   "filesystem/read_media_file",
+   "sequential-thinking/sequentialthinking",
+   "filesystem/read_multiple_files",
+   "filesystem/write_file"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "remove a file from disk",
+  "type": "paraphrase",
+  "expected": [
+   "filesystem/delete_file"
+  ],
+  "ranked": [
+   "memory/delete_observations",
+   "memory/delete_entities",
+   "memory/delete_relations",
+   "filesystem/delete_file",
+   "filesystem/delete_directory",
+   "github/get_file_contents",
+   "filesystem/read_media_file",
+   "github/create_branch",
+   "filesystem/read_text_file",
+   "git/git_create_branch"
+  ],
+  "rank": 4
+ },
+ {
+  "catalog": "real73",
+  "query": "show me all the pull requests in a repo",
+  "type": "paraphrase",
+  "expected": [
+   "github/list_pull_requests"
+  ],
+  "ranked": [
+   "github/search_issues",
+   "github/get_pull_request_status",
+   "github/list_pull_requests",
+   "git/git_reset",
+   "git/git_diff_unstaged",
+   "github/get_pull_request_files",
+   "git/git_show",
+   "git/git_diff_staged",
+   "github/get_pull_request_reviews",
+   "github/get_pull_request_comments"
+  ],
+  "rank": 3
+ },
+ {
+  "catalog": "real73",
+  "query": "make a new folder",
+  "type": "paraphrase",
+  "expected": [
+   "filesystem/create_directory"
+  ],
+  "ranked": [
+   "filesystem/edit_file",
+   "github/create_issue",
+   "github/create_repository",
+   "github/create_branch",
+   "time/get_current_time",
+   "git/git_create_branch",
+   "time/get_time_ago",
+   "github/create_or_update_file",
+   "memory/create_entities",
+   "memory/create_relations"
+  ],
+  "rank": null
+ },
+ {
+  "catalog": "real73",
+  "query": "rename a file",
+  "type": "paraphrase",
+  "expected": [
+   "filesystem/move_file"
+  ],
+  "ranked": [
+   "filesystem/move_file",
+   "github/get_file_contents",
+   "git/git_show",
+   "filesystem/read_file",
+   "git/git_add",
+   "github/create_or_update_file",
+   "filesystem/copy_file",
+   "filesystem/write_file",
+   "filesystem/append_file",
+   "git/git_diff_summary"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "what files did I change but not stage yet",
+  "type": "paraphrase",
+  "expected": [
+   "git/git_diff_summary",
+   "git/git_diff_unstaged"
+  ],
+  "ranked": [
+   "git/git_diff_unstaged",
+   "git/git_add",
+   "git/git_diff_summary",
+   "filesystem/copy_file",
+   "filesystem/move_file",
+   "filesystem/delete_directory",
+   "filesystem/list_directory",
+   "github/list_pull_requests",
+   "git/git_diff_staged",
+   "fetch/fetch"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "retrieve details about a stored entity",
+  "type": "paraphrase",
+  "expected": [
+   "memory/open_nodes",
+   "memory/search_nodes"
+  ],
+  "ranked": [
+   "github/get_issue",
+   "github/get_pull_request",
+   "memory/delete_relations",
+   "filesystem/get_file_info",
+   "memory/search_nodes",
+   "memory/delete_observations",
+   "memory/open_nodes",
+   "memory/create_entities",
+   "memory/delete_entities",
+   "github/get_pull_request_reviews"
+  ],
+  "rank": 5
+ },
+ {
+  "catalog": "real73",
+  "query": "show recent commits",
+  "type": "paraphrase",
+  "expected": [
+   "git/git_log",
+   "github/list_commits"
+  ],
+  "ranked": [
+   "git/git_diff",
+   "git/git_log",
+   "github/list_commits",
+   "git/git_show",
+   "git/git_diff_staged",
+   "git/git_diff_unstaged",
+   "github/push_files",
+   "git/git_commit",
+   "git/git_create_branch",
+   "filesystem/edit_file"
+  ],
+  "rank": 2
+ },
+ {
+  "catalog": "real73",
+  "query": "add a note to an existing issue",
+  "type": "paraphrase",
+  "expected": [
+   "github/add_issue_comment"
+  ],
+  "ranked": [
+   "github/add_issue_comment",
+   "github/update_issue",
+   "github/create_issue",
+   "memory/create_entities",
+   "memory/create_relations",
+   "memory/add_observations",
+   "filesystem/write_file",
+   "filesystem/create_directory",
+   "github/get_issue",
+   "github/create_or_update_file"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "grab the contents of a webpage",
+  "type": "paraphrase",
+  "expected": [
+   "fetch/fetch"
+  ],
+  "ranked": [
+   "github/get_file_contents",
+   "git/git_show",
+   "git/git_add",
+   "filesystem/read_file",
+   "filesystem/read_multiple_files",
+   "filesystem/read_text_file",
+   "filesystem/read_media_file",
+   "filesystem/directory_tree",
+   "fetch/fetch",
+   "filesystem/search_files"
+  ],
+  "rank": 9
+ },
+ {
+  "catalog": "real73",
+  "query": "stage these files for commit",
+  "type": "paraphrase",
+  "expected": [
+   "git/git_add"
+  ],
+  "ranked": [
+   "git/git_add",
+   "filesystem/list_allowed_directories",
+   "github/push_files",
+   "git/git_diff_summary",
+   "github/merge_pull_request",
+   "github/create_or_update_file",
+   "git/git_diff_staged",
+   "git/git_merge",
+   "memory/read_graph",
+   "git/git_commit"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "see what is inside a file",
+  "type": "paraphrase",
+  "expected": [
+   "filesystem/read_file",
+   "filesystem/read_multiple_files",
+   "filesystem/read_text_file"
+  ],
+  "ranked": [
+   "filesystem/list_directory",
+   "github/search_repositories",
+   "git/git_diff_summary",
+   "filesystem/append_file",
+   "filesystem/get_file_info",
+   "git/git_add",
+   "filesystem/delete_file",
+   "filesystem/read_media_file",
+   "filesystem/list_directory_with_sizes",
+   "github/list_pull_requests"
+  ],
+  "rank": null
+ },
+ {
+  "catalog": "real73",
+  "query": "close an issue as completed",
+  "type": "paraphrase",
+  "expected": [
+   "github/update_issue"
+  ],
+  "ranked": [
+   "github/add_issue_comment",
+   "github/update_issue",
+   "github/get_issue",
+   "github/create_issue",
+   "filesystem/read_file",
+   "filesystem/write_file",
+   "filesystem/append_file",
+   "filesystem/create_directory",
+   "filesystem/read_media_file",
+   "filesystem/list_directory_with_sizes"
+  ],
+  "rank": 2
+ },
+ {
+  "catalog": "real73",
+  "query": "erase an empty directory",
+  "type": "synonym_outside_map",
+  "expected": [
+   "filesystem/delete_directory"
+  ],
+  "ranked": [
+   "filesystem/delete_directory",
+   "filesystem/directory_tree",
+   "filesystem/read_file",
+   "filesystem/write_file",
+   "filesystem/move_file",
+   "filesystem/append_file",
+   "filesystem/create_directory",
+   "filesystem/get_file_info",
+   "filesystem/delete_file",
+   "filesystem/list_directory"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "duplicate a file to another folder",
+  "type": "synonym_outside_map",
+  "expected": [
+   "filesystem/copy_file"
+  ],
+  "ranked": [
+   "filesystem/read_text_file",
+   "time/convert_time",
+   "github/get_file_contents",
+   "git/git_show",
+   "git/git_add",
+   "filesystem/read_file",
+   "github/create_or_update_file",
+   "sequential-thinking/sequentialthinking",
+   "filesystem/copy_file",
+   "filesystem/write_file"
+  ],
+  "rank": 9
+ },
+ {
+  "catalog": "real73",
+  "query": "discard my uncommitted changes by unstaging everything",
+  "type": "synonym_outside_map",
+  "expected": [
+   "git/git_reset"
+  ],
+  "ranked": [
+   "git/git_add",
+   "git/git_commit",
+   "git/git_reset",
+   "memory/delete_observations",
+   "git/git_diff_staged",
+   "github/update_pull_request_branch",
+   "git/git_diff_unstaged",
+   "github/list_pull_requests",
+   "github/create_pull_request",
+   "memory/add_observations"
+  ],
+  "rank": 3
+ },
+ {
+  "catalog": "real73",
+  "query": "obtain metadata like size and modified date for a path",
+  "type": "synonym_outside_map",
+  "expected": [
+   "filesystem/get_file_info"
+  ],
+  "ranked": [
+   "filesystem/get_file_info",
+   "git/git_remote",
+   "filesystem/list_directory",
+   "filesystem/list_directory_with_sizes",
+   "git/git_log",
+   "fetch/fetch",
+   "github/search_issues",
+   "filesystem/move_file",
+   "git/git_diff_summary",
+   "time/convert_time"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "approve a pull request",
+  "type": "synonym_outside_map",
+  "expected": [
+   "github/create_pull_request_review"
+  ],
+  "ranked": [
+   "github/get_pull_request",
+   "github/get_pull_request_reviews",
+   "github/get_pull_request_comments",
+   "github/get_pull_request_status",
+   "github/merge_pull_request",
+   "github/get_pull_request_files",
+   "github/update_pull_request_branch",
+   "github/create_pull_request_review",
+   "github/create_pull_request",
+   "github/search_issues"
+  ],
+  "rank": 8
+ },
+ {
+  "catalog": "real73",
+  "query": "check out a different branch",
+  "type": "synonym_outside_map",
+  "expected": [
+   "git/git_checkout"
+  ],
+  "ranked": [
+   "filesystem/move_file",
+   "sequential-thinking/sequentialthinking",
+   "github/list_commits",
+   "github/get_file_contents",
+   "git/git_checkout",
+   "filesystem/search_files",
+   "github/push_files",
+   "github/create_branch",
+   "git/git_show",
+   "git/git_create_branch"
+  ],
+  "rank": 5
+ },
+ {
+  "catalog": "real73",
+  "query": "display the entire knowledge graph",
+  "type": "synonym_outside_map",
+  "expected": [
+   "memory/read_graph"
+  ],
+  "ranked": [
+   "memory/delete_observations",
+   "memory/create_entities",
+   "memory/create_relations",
+   "memory/add_observations",
+   "memory/delete_entities",
+   "memory/delete_relations",
+   "filesystem/read_multiple_files",
+   "memory/read_graph",
+   "memory/search_nodes",
+   "memory/open_nodes"
+  ],
+  "rank": 8
+ },
+ {
+  "catalog": "real73",
+  "query": "remember a new fact about a person",
+  "type": "synonym_outside_map",
+  "expected": [
+   "memory/add_observations",
+   "memory/create_entities"
+  ],
+  "ranked": [
+   "filesystem/get_file_info",
+   "github/create_issue",
+   "github/create_repository",
+   "github/create_branch",
+   "time/get_current_time",
+   "git/git_create_branch",
+   "time/get_time_ago",
+   "github/create_or_update_file",
+   "memory/create_entities",
+   "memory/create_relations"
+  ],
+  "rank": 9
+ },
+ {
+  "catalog": "real73",
+  "query": "raise a bug report in the repository",
+  "type": "synonym_outside_map",
+  "expected": [
+   "github/create_issue"
+  ],
+  "ranked": [
+   "fetch/fetch",
+   "github/get_issue",
+   "github/get_pull_request_files",
+   "github/create_issue",
+   "github/create_repository",
+   "github/create_branch",
+   "github/list_commits",
+   "github/list_issues",
+   "github/update_issue",
+   "github/push_files"
+  ],
+  "rank": 4
+ },
+ {
+  "catalog": "real73",
+  "query": "combine my feature branch into main locally",
+  "type": "synonym_outside_map",
+  "expected": [
+   "git/git_merge"
+  ],
+  "ranked": [
+   "git/git_diff",
+   "git/git_diff_summary",
+   "github/push_files",
+   "github/create_pull_request",
+   "git/git_merge",
+   "filesystem/copy_file",
+   "sequential-thinking/sequentialthinking",
+   "github/list_commits",
+   "github/get_file_contents",
+   "git/git_checkout"
+  ],
+  "rank": 5
+ },
+ {
+  "catalog": "real73",
+  "query": "dlete file",
+  "type": "typo",
+  "expected": [
+   "filesystem/delete_file"
+  ],
+  "ranked": [
+   "github/get_file_contents",
+   "git/git_add",
+   "git/git_show",
+   "filesystem/read_file",
+   "github/create_or_update_file",
+   "filesystem/copy_file",
+   "filesystem/write_file",
+   "filesystem/move_file",
+   "filesystem/append_file",
+   "git/git_diff_summary"
+  ],
+  "rank": null
+ },
+ {
+  "catalog": "real73",
+  "query": "comit changes",
+  "type": "typo",
+  "expected": [
+   "git/git_commit"
+  ],
+  "ranked": [
+   "git/git_commit",
+   "git/git_reset",
+   "git/git_diff_staged",
+   "github/update_pull_request_branch",
+   "git/git_diff_unstaged",
+   "github/create_pull_request",
+   "git/git_diff_summary",
+   "filesystem/edit_file",
+   "github/push_files",
+   "git/git_log"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "creat isue",
+  "type": "typo",
+  "expected": [
+   "github/create_issue"
+  ],
+  "ranked": [
+   "filesystem/write_file",
+   "filesystem/create_directory",
+   "github/create_or_update_file",
+   "github/create_repository",
+   "github/create_issue",
+   "github/create_pull_request",
+   "github/create_branch",
+   "github/create_pull_request_review",
+   "memory/create_entities",
+   "memory/create_relations"
+  ],
+  "rank": 5
+ },
+ {
+  "catalog": "real73",
+  "query": "serach repositories",
+  "type": "typo",
+  "expected": [
+   "github/search_repositories"
+  ],
+  "ranked": [
+   "github/search_code",
+   "github/search_issues",
+   "github/search_repositories",
+   "github/create_or_update_file",
+   "filesystem/search_files",
+   "github/search_users",
+   "memory/delete_relations",
+   "memory/read_graph",
+   "memory/search_nodes",
+   "memory/open_nodes"
+  ],
+  "rank": 3
+ },
+ {
+  "catalog": "real73",
+  "query": "direcotry tree",
+  "type": "typo",
+  "expected": [
+   "filesystem/directory_tree"
+  ],
+  "ranked": [
+   "git/git_status",
+   "git/git_merge",
+   "git/git_diff",
+   "git/git_diff_summary",
+   "filesystem/list_directory",
+   "filesystem/search_files",
+   "filesystem/directory_tree",
+   "filesystem/create_directory",
+   "filesystem/list_directory_with_sizes",
+   "filesystem/move_file"
+  ],
+  "rank": 7
+ },
+ {
+  "catalog": "real73",
+  "query": "lst commits",
+  "type": "typo",
+  "expected": [
+   "git/git_log",
+   "github/list_commits"
+  ],
+  "ranked": [
+   "github/list_commits",
+   "git/git_diff",
+   "git/git_log",
+   "github/push_files",
+   "git/git_diff_staged",
+   "git/git_commit",
+   "git/git_create_branch",
+   "git/git_show",
+   "filesystem/read_text_file",
+   "filesystem/list_directory"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "raed text file",
+  "type": "typo",
+  "expected": [
+   "filesystem/read_file",
+   "filesystem/read_text_file"
+  ],
+  "ranked": [
+   "filesystem/read_file",
+   "filesystem/write_file",
+   "filesystem/append_file",
+   "filesystem/read_media_file",
+   "filesystem/list_directory_with_sizes",
+   "memory/delete_observations",
+   "filesystem/read_text_file",
+   "github/create_pull_request_review",
+   "filesystem/edit_file",
+   "github/get_file_contents"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "chekcout branch",
+  "type": "typo",
+  "expected": [
+   "git/git_checkout"
+  ],
+  "ranked": [
+   "github/list_commits",
+   "github/get_file_contents",
+   "git/git_checkout",
+   "github/push_files",
+   "github/create_branch",
+   "git/git_show",
+   "git/git_create_branch",
+   "github/update_pull_request_branch",
+   "git/git_branch",
+   "github/list_pull_requests"
+  ],
+  "rank": 3
+ },
+ {
+  "catalog": "real73",
+  "query": "conver timezone",
+  "type": "typo",
+  "expected": [
+   "time/convert_time"
+  ],
+  "ranked": [
+   "time/get_current_time",
+   "time/get_time_ago",
+   "time/convert_time",
+   "sequential-thinking/sequentialthinking",
+   "filesystem/append_file",
+   "filesystem/edit_file",
+   "filesystem/copy_file",
+   "filesystem/delete_file",
+   "filesystem/search_files",
+   "filesystem/read_multiple_files"
+  ],
+  "rank": 3
+ },
+ {
+  "catalog": "real73",
+  "query": "wirte file",
+  "type": "typo",
+  "expected": [
+   "filesystem/write_file"
+  ],
+  "ranked": [
+   "github/get_file_contents",
+   "git/git_add",
+   "git/git_show",
+   "filesystem/read_file",
+   "github/create_or_update_file",
+   "filesystem/copy_file",
+   "filesystem/write_file",
+   "filesystem/move_file",
+   "filesystem/append_file",
+   "git/git_diff_summary"
+  ],
+  "rank": 7
+ },
+ {
+  "catalog": "real73",
+  "query": "which folders am I allowed to access",
+  "type": "description_match",
+  "expected": [
+   "filesystem/list_allowed_directories"
+  ],
+  "ranked": [
+   "filesystem/list_allowed_directories",
+   "filesystem/list_directory_with_sizes",
+   "filesystem/read_text_file",
+   "filesystem/directory_tree",
+   "fetch/fetch",
+   "filesystem/read_file",
+   "memory/read_graph",
+   "memory/search_nodes",
+   "memory/open_nodes",
+   "filesystem/copy_file"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "find files by glob pattern",
+  "type": "description_match",
+  "expected": [
+   "filesystem/search_files"
+  ],
+  "ranked": [
+   "filesystem/search_files",
+   "memory/read_graph",
+   "github/search_repositories",
+   "filesystem/directory_tree",
+   "filesystem/list_directory",
+   "filesystem/list_directory_with_sizes",
+   "github/list_pull_requests",
+   "github/get_pull_request_files",
+   "filesystem/list_allowed_directories",
+   "filesystem/read_multiple_files"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "largest files in a folder",
+  "type": "description_match",
+  "expected": [
+   "filesystem/list_directory_with_sizes"
+  ],
+  "ranked": [
+   "filesystem/list_directory_with_sizes",
+   "github/get_pull_request_files",
+   "github/push_files",
+   "github/create_or_update_file",
+   "filesystem/move_file",
+   "git/git_add",
+   "git/git_merge",
+   "filesystem/search_files",
+   "filesystem/list_allowed_directories",
+   "filesystem/directory_tree"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "read an image as base64",
+  "type": "description_match",
+  "expected": [
+   "filesystem/read_media_file"
+  ],
+  "ranked": [
+   "filesystem/read_media_file",
+   "filesystem/read_text_file",
+   "git/git_create_branch",
+   "filesystem/read_file",
+   "github/create_pull_request",
+   "github/update_pull_request_branch",
+   "github/list_pull_requests",
+   "git/git_remote",
+   "memory/open_nodes",
+   "filesystem/directory_tree"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "did the CI checks pass on this PR",
+  "type": "description_match",
+  "expected": [
+   "github/get_pull_request_status"
+  ],
+  "ranked": [
+   "git/git_branch",
+   "github/get_pull_request_status",
+   "fetch/fetch",
+   "git/git_log",
+   "memory/read_graph",
+   "github/search_users",
+   "github/get_pull_request_reviews",
+   "github/get_pull_request_comments",
+   "github/create_pull_request_review",
+   "filesystem/list_allowed_directories"
+  ],
+  "rank": 2
+ },
+ {
+  "catalog": "real73",
+  "query": "bring my PR branch up to date with the base branch",
+  "type": "description_match",
+  "expected": [
+   "github/update_pull_request_branch"
+  ],
+  "ranked": [
+   "github/update_pull_request_branch",
+   "git/git_create_branch",
+   "github/list_pull_requests",
+   "github/create_pull_request",
+   "filesystem/create_directory",
+   "fetch/fetch",
+   "time/convert_time",
+   "filesystem/read_media_file",
+   "sequential-thinking/sequentialthinking",
+   "git/git_diff_summary"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "files changed in a pull request",
+  "type": "description_match",
+  "expected": [
+   "github/get_pull_request_files"
+  ],
+  "ranked": [
+   "github/get_pull_request_files",
+   "github/get_pull_request",
+   "github/get_pull_request_reviews",
+   "github/get_pull_request_comments",
+   "github/get_pull_request_status",
+   "github/merge_pull_request",
+   "github/create_pull_request",
+   "github/update_pull_request_branch",
+   "git/git_diff_summary",
+   "github/create_pull_request_review"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "where is this repo hosted remotely",
+  "type": "description_match",
+  "expected": [
+   "git/git_remote"
+  ],
+  "ranked": [
+   "git/git_branch",
+   "github/create_or_update_file",
+   "github/create_pull_request",
+   "filesystem/list_allowed_directories",
+   "sequential-thinking/sequentialthinking",
+   "filesystem/copy_file",
+   "git/git_log",
+   "filesystem/read_multiple_files",
+   "filesystem/create_directory",
+   "filesystem/get_file_info"
+  ],
+  "rank": null
+ },
+ {
+  "catalog": "real73",
+  "query": "what time was it 3 hours ago",
+  "type": "description_match",
+  "expected": [
+   "time/get_time_ago"
+  ],
+  "ranked": [
+   "time/get_time_ago",
+   "git/git_log",
+   "filesystem/delete_file",
+   "filesystem/delete_directory",
+   "filesystem/list_directory",
+   "github/list_pull_requests",
+   "git/git_diff_staged",
+   "filesystem/copy_file",
+   "git/git_diff_unstaged",
+   "filesystem/get_file_info"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "append text to the end of a file",
+  "type": "description_match",
+  "expected": [
+   "filesystem/append_file"
+  ],
+  "ranked": [
+   "filesystem/append_file",
+   "github/merge_pull_request",
+   "filesystem/read_file",
+   "filesystem/write_file",
+   "github/create_pull_request_review",
+   "github/get_file_contents",
+   "git/git_log",
+   "filesystem/read_text_file",
+   "git/git_show",
+   "filesystem/read_media_file"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "count of added and deleted lines per file",
+  "type": "description_match",
+  "expected": [
+   "git/git_diff_summary"
+  ],
+  "ranked": [
+   "git/git_diff_summary",
+   "memory/read_graph",
+   "memory/search_nodes",
+   "memory/open_nodes",
+   "filesystem/delete_file",
+   "filesystem/read_file",
+   "filesystem/get_file_info",
+   "filesystem/append_file",
+   "github/search_issues",
+   "github/list_pull_requests"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "copy a repo to my account",
+  "type": "description_match",
+  "expected": [
+   "github/fork_repository"
+  ],
+  "ranked": [
+   "github/fork_repository",
+   "github/create_repository",
+   "filesystem/copy_file",
+   "filesystem/edit_file",
+   "github/add_issue_comment",
+   "github/get_file_contents",
+   "github/merge_pull_request",
+   "git/git_checkout",
+   "github/push_files",
+   "github/create_branch"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "create a branch",
+  "type": "ambiguous",
+  "expected": [
+   "git/git_create_branch",
+   "github/create_branch"
+  ],
+  "ranked": [
+   "github/create_branch",
+   "git/git_create_branch",
+   "github/create_issue",
+   "github/create_or_update_file",
+   "github/create_pull_request",
+   "github/create_repository",
+   "memory/create_entities",
+   "memory/create_relations",
+   "github/create_pull_request_review",
+   "filesystem/copy_file"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "show me the diff",
+  "type": "ambiguous",
+  "expected": [
+   "git/git_diff",
+   "git/git_diff_staged",
+   "git/git_diff_summary",
+   "git/git_diff_unstaged"
+  ],
+  "ranked": [
+   "git/git_diff_staged",
+   "git/git_diff_unstaged",
+   "git/git_diff",
+   "git/git_show",
+   "git/git_diff_summary",
+   "git/git_log",
+   "filesystem/edit_file",
+   "git/git_status",
+   "git/git_commit",
+   "git/git_reset"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "read a file",
+  "type": "ambiguous",
+  "expected": [
+   "filesystem/read_file",
+   "filesystem/read_media_file",
+   "filesystem/read_multiple_files",
+   "filesystem/read_text_file",
+   "github/get_file_contents"
+  ],
+  "ranked": [
+   "github/get_file_contents",
+   "filesystem/read_file",
+   "filesystem/read_multiple_files",
+   "filesystem/get_file_info",
+   "filesystem/read_media_file",
+   "filesystem/read_text_file",
+   "github/get_issue",
+   "github/get_pull_request",
+   "github/get_pull_request_reviews",
+   "github/get_pull_request_comments"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "find issues",
+  "type": "ambiguous",
+  "expected": [
+   "github/list_issues",
+   "github/search_issues"
+  ],
+  "ranked": [
+   "memory/read_graph",
+   "filesystem/search_files",
+   "github/search_issues",
+   "github/list_issues",
+   "github/search_repositories",
+   "git/git_remote",
+   "memory/search_nodes",
+   "github/search_code",
+   "github/search_users",
+   "github/list_commits"
+  ],
+  "rank": 3
+ },
+ {
+  "catalog": "real73",
+  "query": "delete something from memory",
+  "type": "ambiguous",
+  "expected": [
+   "memory/delete_entities",
+   "memory/delete_observations",
+   "memory/delete_relations"
+  ],
+  "ranked": [
+   "memory/delete_observations",
+   "memory/delete_entities",
+   "memory/delete_relations",
+   "filesystem/delete_file",
+   "filesystem/delete_directory",
+   "memory/open_nodes",
+   "github/get_file_contents",
+   "memory/create_entities",
+   "memory/create_relations",
+   "memory/add_observations"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "commit",
+  "type": "ambiguous",
+  "expected": [
+   "git/git_commit",
+   "git/git_log",
+   "github/list_commits"
+  ],
+  "ranked": [
+   "git/git_commit",
+   "github/merge_pull_request",
+   "git/git_checkout",
+   "github/push_files",
+   "git/git_show",
+   "git/git_diff_staged",
+   "git/git_create_branch",
+   "git/git_branch",
+   "github/create_or_update_file",
+   "github/create_pull_request_review"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "list branches",
+  "type": "ambiguous",
+  "expected": [
+   "git/git_branch"
+  ],
+  "ranked": [
+   "git/git_branch",
+   "github/list_commits",
+   "github/list_issues",
+   "github/get_pull_request_files",
+   "filesystem/list_allowed_directories",
+   "github/list_pull_requests",
+   "filesystem/list_directory",
+   "filesystem/list_directory_with_sizes",
+   "git/git_checkout",
+   "git/git_merge"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "merge",
+  "type": "ambiguous",
+  "expected": [
+   "git/git_merge",
+   "github/merge_pull_request"
+  ],
+  "ranked": [
+   "github/merge_pull_request",
+   "git/git_merge",
+   "fetch/fetch"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "search code",
+  "type": "ambiguous",
+  "expected": [
+   "filesystem/search_files",
+   "github/search_code"
+  ],
+  "ranked": [
+   "github/search_code",
+   "github/search_users",
+   "github/search_issues",
+   "github/search_repositories",
+   "github/list_commits",
+   "github/list_issues",
+   "github/get_pull_request_files",
+   "filesystem/list_allowed_directories",
+   "git/git_branch",
+   "github/list_pull_requests"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real73",
+  "query": "update a file",
+  "type": "ambiguous",
+  "expected": [
+   "filesystem/edit_file",
+   "filesystem/write_file",
+   "github/create_or_update_file"
+  ],
+  "ranked": [
+   "github/update_issue",
+   "github/update_pull_request_branch",
+   "github/create_or_update_file",
+   "github/create_pull_request",
+   "filesystem/edit_file",
+   "time/convert_time",
+   "github/get_file_contents",
+   "git/git_show",
+   "filesystem/read_file",
+   "git/git_add"
+  ],
+  "rank": 3
+ },
+ {
+  "catalog": "real98",
+  "query": "browser_click",
+  "type": "exact_name",
+  "expected": [
+   "playwright/browser_click"
+  ],
+  "ranked": [
+   "playwright/browser_click",
+   "playwright/browser_run_code_unsafe",
+   "playwright/browser_navigate",
+   "playwright/browser_close",
+   "playwright/browser_resize",
+   "playwright/browser_fill_form",
+   "playwright/browser_navigate_back",
+   "playwright/browser_handle_dialog",
+   "playwright/browser_press_key",
+   "playwright/browser_file_upload"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "take screenshot",
+  "type": "exact_name",
+  "expected": [
+   "playwright/browser_take_screenshot"
+  ],
+  "ranked": [
+   "playwright/browser_take_screenshot",
+   "playwright/browser_snapshot",
+   "filesystem/edit_file",
+   "git/git_merge",
+   "filesystem/delete_file",
+   "filesystem/delete_directory",
+   "git/git_log",
+   "sequential-thinking/sequentialthinking",
+   "playwright/browser_find"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "navigate back",
+  "type": "exact_name",
+  "expected": [
+   "playwright/browser_navigate_back"
+  ],
+  "ranked": [
+   "playwright/browser_navigate_back",
+   "playwright/browser_navigate",
+   "playwright/browser_tabs",
+   "filesystem/read_text_file",
+   "filesystem/read_media_file"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "fill form",
+  "type": "exact_name",
+  "expected": [
+   "playwright/browser_fill_form"
+  ],
+  "ranked": [
+   "playwright/browser_fill_form",
+   "github/create_or_update_file",
+   "playwright/browser_wait_for",
+   "filesystem/read_multiple_files",
+   "filesystem/create_directory",
+   "filesystem/list_directory",
+   "filesystem/list_directory_with_sizes",
+   "filesystem/directory_tree",
+   "filesystem/move_file",
+   "filesystem/search_files"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "list tabs",
+  "type": "exact_name",
+  "expected": [
+   "playwright/browser_tabs"
+  ],
+  "ranked": [
+   "playwright/browser_tabs",
+   "github/list_commits",
+   "github/list_issues",
+   "github/get_pull_request_files",
+   "filesystem/list_allowed_directories",
+   "git/git_branch",
+   "github/list_pull_requests",
+   "filesystem/list_directory",
+   "playwright/browser_drop",
+   "filesystem/list_directory_with_sizes"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "hover",
+  "type": "exact_name",
+  "expected": [
+   "playwright/browser_hover"
+  ],
+  "ranked": [
+   "playwright/browser_hover",
+   "sequential-thinking/sequentialthinking",
+   "filesystem/move_file",
+   "time/convert_time",
+   "filesystem/directory_tree",
+   "memory/search_nodes",
+   "memory/open_nodes",
+   "fetch/fetch"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "go to a url in the browser",
+  "type": "paraphrase",
+  "expected": [
+   "playwright/browser_navigate"
+  ],
+  "ranked": [
+   "playwright/browser_navigate_back",
+   "playwright/browser_navigate",
+   "playwright/browser_tabs",
+   "git/git_remote",
+   "playwright/browser_handle_dialog",
+   "playwright/browser_fill_form",
+   "fetch/fetch",
+   "playwright/browser_network_requests",
+   "playwright/browser_select_option",
+   "playwright/browser_wait_for"
+  ],
+  "rank": 2
+ },
+ {
+  "catalog": "real98",
+  "query": "press enter",
+  "type": "paraphrase",
+  "expected": [
+   "playwright/browser_press_key"
+  ],
+  "ranked": [
+   "playwright/browser_type",
+   "playwright/browser_press_key",
+   "playwright/browser_click",
+   "sequential-thinking/sequentialthinking",
+   "playwright/browser_run_code_unsafe",
+   "filesystem/list_directory",
+   "filesystem/list_directory_with_sizes",
+   "filesystem/directory_tree",
+   "filesystem/search_files",
+   "filesystem/read_multiple_files"
+  ],
+  "rank": 2
+ },
+ {
+  "catalog": "real98",
+  "query": "choose an item from a dropdown",
+  "type": "paraphrase",
+  "expected": [
+   "playwright/browser_select_option"
+  ],
+  "ranked": [
+   "playwright/browser_select_option",
+   "git/git_create_branch",
+   "memory/delete_entities",
+   "memory/delete_relations",
+   "playwright/browser_drop",
+   "filesystem/read_media_file",
+   "github/add_issue_comment",
+   "filesystem/read_text_file",
+   "github/get_file_contents",
+   "github/create_branch"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "enter text into a text box",
+  "type": "paraphrase",
+  "expected": [
+   "playwright/browser_fill_form",
+   "playwright/browser_type"
+  ],
+  "ranked": [
+   "playwright/browser_type",
+   "playwright/browser_snapshot",
+   "github/create_pull_request",
+   "git/git_merge",
+   "filesystem/copy_file",
+   "playwright/browser_handle_dialog",
+   "memory/delete_observations",
+   "filesystem/read_file",
+   "playwright/browser_wait_for",
+   "github/create_pull_request_review"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "accept the popup alert",
+  "type": "paraphrase",
+  "expected": [
+   "playwright/browser_handle_dialog"
+  ],
+  "ranked": [
+   "playwright/browser_handle_dialog",
+   "playwright/browser_navigate",
+   "playwright/browser_close",
+   "playwright/browser_resize",
+   "git/git_status",
+   "git/git_commit",
+   "git/git_reset",
+   "playwright/browser_navigate_back",
+   "github/get_pull_request_reviews",
+   "playwright/browser_press_key"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "show me the errors printed by the page",
+  "type": "paraphrase",
+  "expected": [
+   "playwright/browser_console_messages"
+  ],
+  "ranked": [
+   "playwright/browser_network_request",
+   "github/list_pull_requests",
+   "git/git_show",
+   "git/git_diff_staged",
+   "git/git_diff_unstaged",
+   "playwright/browser_type",
+   "git/git_diff",
+   "playwright/browser_run_code_unsafe",
+   "memory/delete_observations",
+   "playwright/browser_navigate_back"
+  ],
+  "rank": null
+ },
+ {
+  "catalog": "real98",
+  "query": "shut down the browser",
+  "type": "synonym_outside_map",
+  "expected": [
+   "playwright/browser_close"
+  ],
+  "ranked": [
+   "playwright/browser_navigate",
+   "playwright/browser_close",
+   "playwright/browser_resize",
+   "playwright/browser_navigate_back",
+   "sequential-thinking/sequentialthinking",
+   "playwright/browser_handle_dialog",
+   "playwright/browser_fill_form",
+   "playwright/browser_press_key",
+   "playwright/browser_file_upload",
+   "playwright/browser_hover"
+  ],
+  "rank": 2
+ },
+ {
+  "catalog": "real98",
+  "query": "capture a picture of the page",
+  "type": "synonym_outside_map",
+  "expected": [
+   "playwright/browser_take_screenshot"
+  ],
+  "ranked": [
+   "playwright/browser_snapshot",
+   "github/list_commits",
+   "github/search_repositories",
+   "playwright/browser_select_option",
+   "playwright/browser_click",
+   "github/list_pull_requests",
+   "playwright/browser_navigate_back",
+   "playwright/browser_emulate_media",
+   "playwright/browser_hover",
+   "github/list_issues"
+  ],
+  "rank": null
+ },
+ {
+  "catalog": "real98",
+  "query": "locate text on the current web page",
+  "type": "synonym_outside_map",
+  "expected": [
+   "playwright/browser_find"
+  ],
+  "ranked": [
+   "playwright/browser_click",
+   "playwright/browser_find",
+   "github/search_users",
+   "playwright/browser_hover",
+   "playwright/browser_evaluate",
+   "github/create_pull_request_review",
+   "time/convert_time",
+   "filesystem/append_file",
+   "playwright/browser_snapshot",
+   "fetch/fetch"
+  ],
+  "rank": 2
+ },
+ {
+  "catalog": "real98",
+  "query": "switch the site to dark mode",
+  "type": "synonym_outside_map",
+  "expected": [
+   "playwright/browser_emulate_media"
+  ],
+  "ranked": [
+   "playwright/browser_emulate_media",
+   "git/git_checkout",
+   "playwright/browser_navigate",
+   "git/git_status",
+   "git/git_commit",
+   "git/git_reset",
+   "playwright/browser_navigate_back",
+   "playwright/browser_handle_dialog",
+   "playwright/browser_press_key",
+   "playwright/browser_file_upload"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "inspect the network traffic of the page",
+  "type": "synonym_outside_map",
+  "expected": [
+   "playwright/browser_network_request",
+   "playwright/browser_network_requests"
+  ],
+  "ranked": [
+   "playwright/browser_network_requests",
+   "playwright/browser_network_request",
+   "github/search_repositories",
+   "github/list_commits",
+   "github/list_pull_requests",
+   "playwright/browser_select_option",
+   "playwright/browser_navigate_back",
+   "playwright/browser_emulate_media",
+   "playwright/browser_click",
+   "playwright/browser_console_messages"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "screeshot",
+  "type": "typo",
+  "expected": [
+   "playwright/browser_take_screenshot"
+  ],
+  "ranked": [
+   "playwright/browser_take_screenshot",
+   "playwright/browser_snapshot",
+   "github/create_pull_request",
+   "github/get_pull_request",
+   "github/create_pull_request_review",
+   "github/merge_pull_request",
+   "github/get_pull_request_files",
+   "github/get_pull_request_status",
+   "github/update_pull_request_branch",
+   "github/get_pull_request_comments"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "naviagte to url",
+  "type": "typo",
+  "expected": [
+   "playwright/browser_navigate"
+  ],
+  "ranked": [
+   "playwright/browser_navigate",
+   "git/git_remote",
+   "playwright/browser_tabs",
+   "playwright/browser_network_requests",
+   "fetch/fetch",
+   "playwright/browser_fill_form",
+   "git/git_status",
+   "git/git_commit",
+   "git/git_reset",
+   "playwright/browser_navigate_back"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "clik button",
+  "type": "typo",
+  "expected": [
+   "playwright/browser_click"
+  ],
+  "ranked": [
+   "playwright/browser_click",
+   "playwright/browser_run_code_unsafe",
+   "filesystem/delete_file",
+   "filesystem/delete_directory",
+   "filesystem/get_file_info",
+   "memory/delete_entities",
+   "memory/delete_relations",
+   "git/git_remote",
+   "playwright/browser_find",
+   "memory/search_nodes"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "brower tabs",
+  "type": "typo",
+  "expected": [
+   "playwright/browser_tabs"
+  ],
+  "ranked": [
+   "playwright/browser_close",
+   "playwright/browser_tabs",
+   "playwright/browser_resize",
+   "playwright/browser_console_messages",
+   "playwright/browser_handle_dialog",
+   "playwright/browser_emulate_media",
+   "playwright/browser_evaluate",
+   "playwright/browser_file_upload",
+   "playwright/browser_drop",
+   "playwright/browser_find"
+  ],
+  "rank": 2
+ },
+ {
+  "catalog": "real98",
+  "query": "snapshop",
+  "type": "typo",
+  "expected": [
+   "playwright/browser_snapshot"
+  ],
+  "ranked": [
+   "playwright/browser_snapshot",
+   "playwright/browser_find",
+   "playwright/browser_take_screenshot"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "page structure for automation without vision",
+  "type": "description_match",
+  "expected": [
+   "playwright/browser_snapshot"
+  ],
+  "ranked": [
+   "github/search_code",
+   "github/search_users",
+   "playwright/browser_take_screenshot",
+   "github/search_issues",
+   "git/git_diff_summary",
+   "filesystem/get_file_info",
+   "github/search_repositories",
+   "filesystem/directory_tree",
+   "fetch/fetch",
+   "playwright/browser_emulate_media"
+  ],
+  "rank": null
+ },
+ {
+  "catalog": "real98",
+  "query": "run javascript on the page",
+  "type": "description_match",
+  "expected": [
+   "playwright/browser_evaluate"
+  ],
+  "ranked": [
+   "playwright/browser_run_code_unsafe",
+   "fetch/fetch",
+   "playwright/browser_evaluate",
+   "github/search_users",
+   "playwright/browser_hover",
+   "playwright/browser_click",
+   "github/get_pull_request_reviews",
+   "playwright/browser_press_key",
+   "github/get_pull_request_comments",
+   "playwright/browser_navigate_back"
+  ],
+  "rank": 3
+ },
+ {
+  "catalog": "real98",
+  "query": "attach a document to an upload field",
+  "type": "description_match",
+  "expected": [
+   "playwright/browser_file_upload"
+  ],
+  "ranked": [
+   "playwright/browser_file_upload",
+   "github/add_issue_comment",
+   "git/git_create_branch",
+   "github/update_issue",
+   "playwright/browser_select_option",
+   "filesystem/read_file",
+   "memory/create_entities",
+   "memory/create_relations",
+   "memory/delete_entities",
+   "playwright/browser_tabs"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "resize the window",
+  "type": "description_match",
+  "expected": [
+   "playwright/browser_resize"
+  ],
+  "ranked": [
+   "playwright/browser_resize",
+   "playwright/browser_navigate",
+   "playwright/browser_close",
+   "git/git_status",
+   "git/git_commit",
+   "git/git_reset",
+   "playwright/browser_navigate_back",
+   "playwright/browser_handle_dialog",
+   "github/get_pull_request_reviews",
+   "playwright/browser_press_key"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "headers and body of a single request",
+  "type": "description_match",
+  "expected": [
+   "playwright/browser_network_request"
+  ],
+  "ranked": [
+   "playwright/browser_network_request",
+   "github/create_pull_request_review",
+   "github/create_pull_request",
+   "github/add_issue_comment",
+   "github/get_pull_request",
+   "github/push_files",
+   "github/get_pull_request_status",
+   "github/create_issue",
+   "github/get_pull_request_files",
+   "github/update_issue"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "wait for text to appear",
+  "type": "description_match",
+  "expected": [
+   "playwright/browser_wait_for"
+  ],
+  "ranked": [
+   "playwright/browser_wait_for",
+   "fetch/fetch",
+   "playwright/browser_type",
+   "playwright/browser_handle_dialog",
+   "filesystem/list_directory_with_sizes",
+   "memory/delete_observations",
+   "playwright/browser_evaluate",
+   "filesystem/read_file",
+   "github/create_pull_request_review",
+   "playwright/browser_find"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "open a file",
+  "type": "ambiguous",
+  "expected": [
+   "filesystem/read_file",
+   "filesystem/read_media_file",
+   "filesystem/read_multiple_files",
+   "filesystem/read_text_file",
+   "github/get_file_contents"
+  ],
+  "ranked": [
+   "playwright/browser_close",
+   "memory/delete_relations",
+   "memory/read_graph",
+   "memory/search_nodes",
+   "memory/open_nodes",
+   "github/get_file_contents",
+   "git/git_show",
+   "playwright/browser_file_upload",
+   "filesystem/read_file",
+   "github/create_or_update_file"
+  ],
+  "rank": 6
+ },
+ {
+  "catalog": "real98",
+  "query": "drag and drop",
+  "type": "ambiguous",
+  "expected": [
+   "playwright/browser_drag",
+   "playwright/browser_drop"
+  ],
+  "ranked": [
+   "playwright/browser_drag",
+   "memory/delete_entities",
+   "memory/delete_observations",
+   "memory/delete_relations",
+   "filesystem/delete_file",
+   "filesystem/delete_directory",
+   "playwright/browser_drop",
+   "playwright/browser_take_screenshot",
+   "playwright/browser_close",
+   "github/search_issues"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "real98",
+  "query": "snapshot",
+  "type": "ambiguous",
+  "expected": [
+   "playwright/browser_snapshot",
+   "playwright/browser_take_screenshot"
+  ],
+  "ranked": [
+   "playwright/browser_hover",
+   "playwright/browser_drag",
+   "playwright/browser_select_option",
+   "playwright/browser_click",
+   "playwright/browser_type",
+   "playwright/browser_drop",
+   "playwright/browser_snapshot",
+   "playwright/browser_evaluate",
+   "playwright/browser_find",
+   "playwright/browser_take_screenshot"
+  ],
+  "rank": 7
+ },
+ {
+  "catalog": "real98",
+  "query": "go back",
+  "type": "ambiguous",
+  "expected": [
+   "playwright/browser_navigate_back"
+  ],
+  "ranked": [
+   "playwright/browser_navigate_back",
+   "filesystem/read_text_file",
+   "sequential-thinking/sequentialthinking",
+   "time/get_time_ago",
+   "filesystem/read_media_file",
+   "filesystem/search_files",
+   "playwright/browser_wait_for"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "n60_delete_invoice",
+  "type": "exact_name",
+  "expected": [
+   "n60/n60_delete_invoice"
+  ],
+  "ranked": [
+   "n60/n60_delete_invoice",
+   "n60/n60_billing_invoice_000",
+   "n60/n60_billing_invoice_005",
+   "n60/n60_billing_invoice_010",
+   "n60/n60_billing_invoice_015",
+   "n60/n60_billing_invoice_020",
+   "n60/n60_billing_invoice_025",
+   "n60/n60_billing_invoice_030",
+   "n60/n60_billing_invoice_035",
+   "n60/n60_billing_invoice_040"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "delete invoice",
+  "type": "exact_name",
+  "expected": [
+   "n60/n60_delete_invoice"
+  ],
+  "ranked": [
+   "n60/n60_delete_invoice",
+   "n60/n60_billing_invoice_000",
+   "n60/n60_billing_invoice_005",
+   "n60/n60_billing_invoice_010",
+   "n60/n60_billing_invoice_015",
+   "n60/n60_billing_invoice_020",
+   "n60/n60_billing_invoice_025",
+   "n60/n60_billing_invoice_030",
+   "n60/n60_billing_invoice_035",
+   "n60/n60_billing_invoice_040"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "getUserProfile",
+  "type": "exact_name",
+  "expected": [
+   "n60/n60_getUserProfile"
+  ],
+  "ranked": [
+   "n60/n60_getUserProfile",
+   "n60/n60_logs_query_002",
+   "n60/n60_logs_query_007",
+   "n60/n60_logs_query_012",
+   "n60/n60_logs_query_017",
+   "n60/n60_logs_query_022",
+   "n60/n60_logs_query_027",
+   "n60/n60_logs_query_032",
+   "n60/n60_logs_query_037",
+   "n60/n60_logs_query_042"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "user profile",
+  "type": "exact_name",
+  "expected": [
+   "n60/n60_getUserProfile"
+  ],
+  "ranked": [
+   "n60/n60_getUserProfile",
+   "n60/n60_logs_query_002",
+   "n60/n60_logs_query_007",
+   "n60/n60_logs_query_012",
+   "n60/n60_logs_query_017",
+   "n60/n60_logs_query_022",
+   "n60/n60_logs_query_027",
+   "n60/n60_logs_query_032",
+   "n60/n60_logs_query_037",
+   "n60/n60_logs_query_042"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "remove an invoice",
+  "type": "paraphrase",
+  "expected": [
+   "n60/n60_delete_invoice"
+  ],
+  "ranked": [
+   "n60/n60_delete_invoice",
+   "n60/n60_billing_invoice_000",
+   "n60/n60_billing_invoice_005",
+   "n60/n60_billing_invoice_010",
+   "n60/n60_billing_invoice_015",
+   "n60/n60_billing_invoice_020",
+   "n60/n60_billing_invoice_025",
+   "n60/n60_billing_invoice_030",
+   "n60/n60_billing_invoice_035",
+   "n60/n60_billing_invoice_040"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "look up a contact in the CRM",
+  "type": "paraphrase",
+  "expected": [
+   "n60/n60_crm_contact_001",
+   "n60/n60_crm_contact_006",
+   "n60/n60_crm_contact_011",
+   "n60/n60_crm_contact_016",
+   "n60/n60_crm_contact_021",
+   "n60/n60_crm_contact_026",
+   "n60/n60_crm_contact_031",
+   "n60/n60_crm_contact_036",
+   "n60/n60_crm_contact_041",
+   "n60/n60_crm_contact_046",
+   "n60/n60_crm_contact_051",
+   "n60/n60_crm_contact_056"
+  ],
+  "ranked": [
+   "n60/n60_crm_contact_001",
+   "n60/n60_crm_contact_006",
+   "n60/n60_crm_contact_011",
+   "n60/n60_crm_contact_016",
+   "n60/n60_crm_contact_021",
+   "n60/n60_crm_contact_026",
+   "n60/n60_crm_contact_031",
+   "n60/n60_crm_contact_036",
+   "n60/n60_crm_contact_041",
+   "n60/n60_crm_contact_046"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "show me the support tickets",
+  "type": "paraphrase",
+  "expected": [
+   "n60/n60_tickets_ticket_003",
+   "n60/n60_tickets_ticket_008",
+   "n60/n60_tickets_ticket_013",
+   "n60/n60_tickets_ticket_018",
+   "n60/n60_tickets_ticket_023",
+   "n60/n60_tickets_ticket_028",
+   "n60/n60_tickets_ticket_033",
+   "n60/n60_tickets_ticket_038",
+   "n60/n60_tickets_ticket_043",
+   "n60/n60_tickets_ticket_048",
+   "n60/n60_tickets_ticket_053",
+   "n60/n60_tickets_ticket_058"
+  ],
+  "ranked": [
+   "n60/n60_tickets_ticket_003",
+   "n60/n60_tickets_ticket_008",
+   "n60/n60_tickets_ticket_013",
+   "n60/n60_tickets_ticket_018",
+   "n60/n60_tickets_ticket_023",
+   "n60/n60_tickets_ticket_028",
+   "n60/n60_tickets_ticket_033",
+   "n60/n60_tickets_ticket_038",
+   "n60/n60_tickets_ticket_043",
+   "n60/n60_tickets_ticket_048"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "search the application logs",
+  "type": "paraphrase",
+  "expected": [
+   "n60/n60_logs_query_002",
+   "n60/n60_logs_query_007",
+   "n60/n60_logs_query_012",
+   "n60/n60_logs_query_017",
+   "n60/n60_logs_query_022",
+   "n60/n60_logs_query_027",
+   "n60/n60_logs_query_032",
+   "n60/n60_logs_query_037",
+   "n60/n60_logs_query_042",
+   "n60/n60_logs_query_047",
+   "n60/n60_logs_query_052",
+   "n60/n60_logs_query_057"
+  ],
+  "ranked": [
+   "n60/n60_logs_query_002",
+   "n60/n60_logs_query_007",
+   "n60/n60_logs_query_012",
+   "n60/n60_logs_query_017",
+   "n60/n60_logs_query_022",
+   "n60/n60_logs_query_027",
+   "n60/n60_logs_query_032",
+   "n60/n60_logs_query_037",
+   "n60/n60_logs_query_042",
+   "n60/n60_logs_query_047"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "destroy an invoice",
+  "type": "synonym_outside_map",
+  "expected": [
+   "n60/n60_delete_invoice"
+  ],
+  "ranked": [
+   "n60/n60_delete_invoice",
+   "n60/n60_billing_invoice_000",
+   "n60/n60_billing_invoice_005",
+   "n60/n60_billing_invoice_010",
+   "n60/n60_billing_invoice_015",
+   "n60/n60_billing_invoice_020",
+   "n60/n60_billing_invoice_025",
+   "n60/n60_billing_invoice_030",
+   "n60/n60_billing_invoice_035",
+   "n60/n60_billing_invoice_040"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "void a customer invoice",
+  "type": "synonym_outside_map",
+  "expected": [
+   "n60/n60_billing_invoice_000",
+   "n60/n60_billing_invoice_005",
+   "n60/n60_billing_invoice_010",
+   "n60/n60_billing_invoice_015",
+   "n60/n60_billing_invoice_020",
+   "n60/n60_billing_invoice_025",
+   "n60/n60_billing_invoice_030",
+   "n60/n60_billing_invoice_035",
+   "n60/n60_billing_invoice_040",
+   "n60/n60_billing_invoice_045",
+   "n60/n60_billing_invoice_050",
+   "n60/n60_billing_invoice_055"
+  ],
+  "ranked": [
+   "n60/n60_billing_invoice_000",
+   "n60/n60_billing_invoice_005",
+   "n60/n60_billing_invoice_010",
+   "n60/n60_billing_invoice_015",
+   "n60/n60_billing_invoice_020",
+   "n60/n60_billing_invoice_025",
+   "n60/n60_billing_invoice_030",
+   "n60/n60_billing_invoice_035",
+   "n60/n60_billing_invoice_040",
+   "n60/n60_billing_invoice_045"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "find indexed documents",
+  "type": "synonym_outside_map",
+  "expected": [
+   "n60/n60_search_document_004",
+   "n60/n60_search_document_009",
+   "n60/n60_search_document_014",
+   "n60/n60_search_document_019",
+   "n60/n60_search_document_024",
+   "n60/n60_search_document_029",
+   "n60/n60_search_document_034",
+   "n60/n60_search_document_039",
+   "n60/n60_search_document_044",
+   "n60/n60_search_document_049",
+   "n60/n60_search_document_054",
+   "n60/n60_search_document_059"
+  ],
+  "ranked": [
+   "n60/n60_search_document_004",
+   "n60/n60_search_document_009",
+   "n60/n60_search_document_014",
+   "n60/n60_search_document_019",
+   "n60/n60_search_document_024",
+   "n60/n60_search_document_029",
+   "n60/n60_search_document_034",
+   "n60/n60_search_document_039",
+   "n60/n60_search_document_044",
+   "n60/n60_search_document_049"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "dlete invoice",
+  "type": "typo",
+  "expected": [
+   "n60/n60_delete_invoice"
+  ],
+  "ranked": [
+   "n60/n60_delete_invoice",
+   "n60/n60_billing_invoice_000",
+   "n60/n60_billing_invoice_005",
+   "n60/n60_billing_invoice_010",
+   "n60/n60_billing_invoice_015",
+   "n60/n60_billing_invoice_020",
+   "n60/n60_billing_invoice_025",
+   "n60/n60_billing_invoice_030",
+   "n60/n60_billing_invoice_035",
+   "n60/n60_billing_invoice_040"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "getUserProfle",
+  "type": "typo",
+  "expected": [
+   "n60/n60_getUserProfile"
+  ],
+  "ranked": [
+   "n60/n60_getUserProfile",
+   "n60/n60_logs_query_002",
+   "n60/n60_logs_query_007",
+   "n60/n60_logs_query_012",
+   "n60/n60_logs_query_017",
+   "n60/n60_logs_query_022",
+   "n60/n60_logs_query_027",
+   "n60/n60_logs_query_032",
+   "n60/n60_logs_query_037",
+   "n60/n60_logs_query_042"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "tikets",
+  "type": "typo",
+  "expected": [
+   "n60/n60_tickets_ticket_003",
+   "n60/n60_tickets_ticket_008",
+   "n60/n60_tickets_ticket_013",
+   "n60/n60_tickets_ticket_018",
+   "n60/n60_tickets_ticket_023",
+   "n60/n60_tickets_ticket_028",
+   "n60/n60_tickets_ticket_033",
+   "n60/n60_tickets_ticket_038",
+   "n60/n60_tickets_ticket_043",
+   "n60/n60_tickets_ticket_048",
+   "n60/n60_tickets_ticket_053",
+   "n60/n60_tickets_ticket_058"
+  ],
+  "ranked": [
+   "n60/n60_tickets_ticket_003",
+   "n60/n60_tickets_ticket_008",
+   "n60/n60_tickets_ticket_013",
+   "n60/n60_tickets_ticket_018",
+   "n60/n60_tickets_ticket_023",
+   "n60/n60_tickets_ticket_028",
+   "n60/n60_tickets_ticket_033",
+   "n60/n60_tickets_ticket_038",
+   "n60/n60_tickets_ticket_043",
+   "n60/n60_tickets_ticket_048"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "contacs crm",
+  "type": "typo",
+  "expected": [
+   "n60/n60_crm_contact_001",
+   "n60/n60_crm_contact_006",
+   "n60/n60_crm_contact_011",
+   "n60/n60_crm_contact_016",
+   "n60/n60_crm_contact_021",
+   "n60/n60_crm_contact_026",
+   "n60/n60_crm_contact_031",
+   "n60/n60_crm_contact_036",
+   "n60/n60_crm_contact_041",
+   "n60/n60_crm_contact_046",
+   "n60/n60_crm_contact_051",
+   "n60/n60_crm_contact_056"
+  ],
+  "ranked": [
+   "n60/n60_crm_contact_001",
+   "n60/n60_crm_contact_006",
+   "n60/n60_crm_contact_011",
+   "n60/n60_crm_contact_016",
+   "n60/n60_crm_contact_021",
+   "n60/n60_crm_contact_026",
+   "n60/n60_crm_contact_031",
+   "n60/n60_crm_contact_036",
+   "n60/n60_crm_contact_041",
+   "n60/n60_crm_contact_046"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "compact profile for camelCase lookup",
+  "type": "description_match",
+  "expected": [
+   "n60/n60_getUserProfile"
+  ],
+  "ranked": [
+   "n60/n60_getUserProfile",
+   "n60/n60_search_document_004",
+   "n60/n60_search_document_009",
+   "n60/n60_search_document_014",
+   "n60/n60_search_document_019",
+   "n60/n60_search_document_024",
+   "n60/n60_search_document_029",
+   "n60/n60_search_document_034",
+   "n60/n60_search_document_039",
+   "n60/n60_search_document_044"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "comment on a support ticket",
+  "type": "description_match",
+  "expected": [
+   "n60/n60_tickets_ticket_003",
+   "n60/n60_tickets_ticket_008",
+   "n60/n60_tickets_ticket_013",
+   "n60/n60_tickets_ticket_018",
+   "n60/n60_tickets_ticket_023",
+   "n60/n60_tickets_ticket_028",
+   "n60/n60_tickets_ticket_033",
+   "n60/n60_tickets_ticket_038",
+   "n60/n60_tickets_ticket_043",
+   "n60/n60_tickets_ticket_048",
+   "n60/n60_tickets_ticket_053",
+   "n60/n60_tickets_ticket_058"
+  ],
+  "ranked": [
+   "n60/n60_tickets_ticket_003",
+   "n60/n60_tickets_ticket_008",
+   "n60/n60_tickets_ticket_013",
+   "n60/n60_tickets_ticket_018",
+   "n60/n60_tickets_ticket_023",
+   "n60/n60_tickets_ticket_028",
+   "n60/n60_tickets_ticket_033",
+   "n60/n60_tickets_ticket_038",
+   "n60/n60_tickets_ticket_043",
+   "n60/n60_tickets_ticket_048"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "invoice by id",
+  "type": "description_match",
+  "expected": [
+   "n60/n60_delete_invoice"
+  ],
+  "ranked": [
+   "n60/n60_delete_invoice",
+   "n60/n60_billing_invoice_000",
+   "n60/n60_billing_invoice_005",
+   "n60/n60_billing_invoice_010",
+   "n60/n60_billing_invoice_015",
+   "n60/n60_billing_invoice_020",
+   "n60/n60_billing_invoice_025",
+   "n60/n60_billing_invoice_030",
+   "n60/n60_billing_invoice_035",
+   "n60/n60_billing_invoice_040"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "invoice",
+  "type": "ambiguous",
+  "expected": [
+   "n60/n60_billing_invoice_000",
+   "n60/n60_billing_invoice_005",
+   "n60/n60_billing_invoice_010",
+   "n60/n60_billing_invoice_015",
+   "n60/n60_billing_invoice_020",
+   "n60/n60_billing_invoice_025",
+   "n60/n60_billing_invoice_030",
+   "n60/n60_billing_invoice_035",
+   "n60/n60_billing_invoice_040",
+   "n60/n60_billing_invoice_045",
+   "n60/n60_billing_invoice_050",
+   "n60/n60_billing_invoice_055",
+   "n60/n60_delete_invoice"
+  ],
+  "ranked": [
+   "n60/n60_delete_invoice",
+   "n60/n60_billing_invoice_000",
+   "n60/n60_billing_invoice_005",
+   "n60/n60_billing_invoice_010",
+   "n60/n60_billing_invoice_015",
+   "n60/n60_billing_invoice_020",
+   "n60/n60_billing_invoice_025",
+   "n60/n60_billing_invoice_030",
+   "n60/n60_billing_invoice_035",
+   "n60/n60_billing_invoice_040"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock62",
+  "query": "create",
+  "type": "ambiguous",
+  "expected": [
+   "n60/n60_billing_invoice_000",
+   "n60/n60_billing_invoice_005",
+   "n60/n60_billing_invoice_010",
+   "n60/n60_billing_invoice_015",
+   "n60/n60_billing_invoice_020",
+   "n60/n60_billing_invoice_025",
+   "n60/n60_billing_invoice_030",
+   "n60/n60_billing_invoice_035",
+   "n60/n60_billing_invoice_040",
+   "n60/n60_billing_invoice_045",
+   "n60/n60_billing_invoice_050",
+   "n60/n60_billing_invoice_055",
+   "n60/n60_tickets_ticket_003",
+   "n60/n60_tickets_ticket_008",
+   "n60/n60_tickets_ticket_013",
+   "n60/n60_tickets_ticket_018",
+   "n60/n60_tickets_ticket_023",
+   "n60/n60_tickets_ticket_028",
+   "n60/n60_tickets_ticket_033",
+   "n60/n60_tickets_ticket_038",
+   "n60/n60_tickets_ticket_043",
+   "n60/n60_tickets_ticket_048",
+   "n60/n60_tickets_ticket_053",
+   "n60/n60_tickets_ticket_058"
+  ],
+  "ranked": [
+   "n60/n60_tickets_ticket_003",
+   "n60/n60_tickets_ticket_008",
+   "n60/n60_tickets_ticket_013",
+   "n60/n60_tickets_ticket_018",
+   "n60/n60_tickets_ticket_023",
+   "n60/n60_tickets_ticket_028",
+   "n60/n60_tickets_ticket_033",
+   "n60/n60_tickets_ticket_038",
+   "n60/n60_tickets_ticket_043",
+   "n60/n60_tickets_ticket_048"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "n100_delete_invoice",
+  "type": "exact_name",
+  "expected": [
+   "n100/n100_delete_invoice"
+  ],
+  "ranked": [
+   "n100/n100_delete_invoice",
+   "n100/n100_billing_invoice_000",
+   "n100/n100_billing_invoice_005",
+   "n100/n100_billing_invoice_010",
+   "n100/n100_billing_invoice_015",
+   "n100/n100_billing_invoice_020",
+   "n100/n100_billing_invoice_025",
+   "n100/n100_billing_invoice_030",
+   "n100/n100_billing_invoice_035",
+   "n100/n100_billing_invoice_040"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "delete invoice",
+  "type": "exact_name",
+  "expected": [
+   "n100/n100_delete_invoice"
+  ],
+  "ranked": [
+   "n100/n100_delete_invoice",
+   "n100/n100_billing_invoice_000",
+   "n100/n100_billing_invoice_005",
+   "n100/n100_billing_invoice_010",
+   "n100/n100_billing_invoice_015",
+   "n100/n100_billing_invoice_020",
+   "n100/n100_billing_invoice_025",
+   "n100/n100_billing_invoice_030",
+   "n100/n100_billing_invoice_035",
+   "n100/n100_billing_invoice_040"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "getUserProfile",
+  "type": "exact_name",
+  "expected": [
+   "n100/n100_getUserProfile"
+  ],
+  "ranked": [
+   "n100/n100_getUserProfile",
+   "n100/n100_logs_query_002",
+   "n100/n100_logs_query_007",
+   "n100/n100_logs_query_012",
+   "n100/n100_logs_query_017",
+   "n100/n100_logs_query_022",
+   "n100/n100_logs_query_027",
+   "n100/n100_logs_query_032",
+   "n100/n100_logs_query_037",
+   "n100/n100_logs_query_042"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "user profile",
+  "type": "exact_name",
+  "expected": [
+   "n100/n100_getUserProfile"
+  ],
+  "ranked": [
+   "n100/n100_getUserProfile",
+   "n100/n100_logs_query_002",
+   "n100/n100_logs_query_007",
+   "n100/n100_logs_query_012",
+   "n100/n100_logs_query_017",
+   "n100/n100_logs_query_022",
+   "n100/n100_logs_query_027",
+   "n100/n100_logs_query_032",
+   "n100/n100_logs_query_037",
+   "n100/n100_logs_query_042"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "remove an invoice",
+  "type": "paraphrase",
+  "expected": [
+   "n100/n100_delete_invoice"
+  ],
+  "ranked": [
+   "n100/n100_delete_invoice",
+   "n100/n100_billing_invoice_000",
+   "n100/n100_billing_invoice_005",
+   "n100/n100_billing_invoice_010",
+   "n100/n100_billing_invoice_015",
+   "n100/n100_billing_invoice_020",
+   "n100/n100_billing_invoice_025",
+   "n100/n100_billing_invoice_030",
+   "n100/n100_billing_invoice_035",
+   "n100/n100_billing_invoice_040"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "look up a contact in the CRM",
+  "type": "paraphrase",
+  "expected": [
+   "n100/n100_crm_contact_001",
+   "n100/n100_crm_contact_006",
+   "n100/n100_crm_contact_011",
+   "n100/n100_crm_contact_016",
+   "n100/n100_crm_contact_021",
+   "n100/n100_crm_contact_026",
+   "n100/n100_crm_contact_031",
+   "n100/n100_crm_contact_036",
+   "n100/n100_crm_contact_041",
+   "n100/n100_crm_contact_046",
+   "n100/n100_crm_contact_051",
+   "n100/n100_crm_contact_056",
+   "n100/n100_crm_contact_061",
+   "n100/n100_crm_contact_066",
+   "n100/n100_crm_contact_071",
+   "n100/n100_crm_contact_076",
+   "n100/n100_crm_contact_081",
+   "n100/n100_crm_contact_086",
+   "n100/n100_crm_contact_091",
+   "n100/n100_crm_contact_096"
+  ],
+  "ranked": [
+   "n100/n100_crm_contact_001",
+   "n100/n100_crm_contact_006",
+   "n100/n100_crm_contact_011",
+   "n100/n100_crm_contact_016",
+   "n100/n100_crm_contact_021",
+   "n100/n100_crm_contact_026",
+   "n100/n100_crm_contact_031",
+   "n100/n100_crm_contact_036",
+   "n100/n100_crm_contact_041",
+   "n100/n100_crm_contact_046"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "show me the support tickets",
+  "type": "paraphrase",
+  "expected": [
+   "n100/n100_tickets_ticket_003",
+   "n100/n100_tickets_ticket_008",
+   "n100/n100_tickets_ticket_013",
+   "n100/n100_tickets_ticket_018",
+   "n100/n100_tickets_ticket_023",
+   "n100/n100_tickets_ticket_028",
+   "n100/n100_tickets_ticket_033",
+   "n100/n100_tickets_ticket_038",
+   "n100/n100_tickets_ticket_043",
+   "n100/n100_tickets_ticket_048",
+   "n100/n100_tickets_ticket_053",
+   "n100/n100_tickets_ticket_058",
+   "n100/n100_tickets_ticket_063",
+   "n100/n100_tickets_ticket_068",
+   "n100/n100_tickets_ticket_073",
+   "n100/n100_tickets_ticket_078",
+   "n100/n100_tickets_ticket_083",
+   "n100/n100_tickets_ticket_088",
+   "n100/n100_tickets_ticket_093",
+   "n100/n100_tickets_ticket_098"
+  ],
+  "ranked": [
+   "n100/n100_tickets_ticket_003",
+   "n100/n100_tickets_ticket_008",
+   "n100/n100_tickets_ticket_013",
+   "n100/n100_tickets_ticket_018",
+   "n100/n100_tickets_ticket_023",
+   "n100/n100_tickets_ticket_028",
+   "n100/n100_tickets_ticket_033",
+   "n100/n100_tickets_ticket_038",
+   "n100/n100_tickets_ticket_043",
+   "n100/n100_tickets_ticket_048"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "search the application logs",
+  "type": "paraphrase",
+  "expected": [
+   "n100/n100_logs_query_002",
+   "n100/n100_logs_query_007",
+   "n100/n100_logs_query_012",
+   "n100/n100_logs_query_017",
+   "n100/n100_logs_query_022",
+   "n100/n100_logs_query_027",
+   "n100/n100_logs_query_032",
+   "n100/n100_logs_query_037",
+   "n100/n100_logs_query_042",
+   "n100/n100_logs_query_047",
+   "n100/n100_logs_query_052",
+   "n100/n100_logs_query_057",
+   "n100/n100_logs_query_062",
+   "n100/n100_logs_query_067",
+   "n100/n100_logs_query_072",
+   "n100/n100_logs_query_077",
+   "n100/n100_logs_query_082",
+   "n100/n100_logs_query_087",
+   "n100/n100_logs_query_092",
+   "n100/n100_logs_query_097"
+  ],
+  "ranked": [
+   "n100/n100_logs_query_002",
+   "n100/n100_logs_query_007",
+   "n100/n100_logs_query_012",
+   "n100/n100_logs_query_017",
+   "n100/n100_logs_query_022",
+   "n100/n100_logs_query_027",
+   "n100/n100_logs_query_032",
+   "n100/n100_logs_query_037",
+   "n100/n100_logs_query_042",
+   "n100/n100_logs_query_047"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "destroy an invoice",
+  "type": "synonym_outside_map",
+  "expected": [
+   "n100/n100_delete_invoice"
+  ],
+  "ranked": [
+   "n100/n100_delete_invoice",
+   "n100/n100_billing_invoice_000",
+   "n100/n100_billing_invoice_005",
+   "n100/n100_billing_invoice_010",
+   "n100/n100_billing_invoice_015",
+   "n100/n100_billing_invoice_020",
+   "n100/n100_billing_invoice_025",
+   "n100/n100_billing_invoice_030",
+   "n100/n100_billing_invoice_035",
+   "n100/n100_billing_invoice_040"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "void a customer invoice",
+  "type": "synonym_outside_map",
+  "expected": [
+   "n100/n100_billing_invoice_000",
+   "n100/n100_billing_invoice_005",
+   "n100/n100_billing_invoice_010",
+   "n100/n100_billing_invoice_015",
+   "n100/n100_billing_invoice_020",
+   "n100/n100_billing_invoice_025",
+   "n100/n100_billing_invoice_030",
+   "n100/n100_billing_invoice_035",
+   "n100/n100_billing_invoice_040",
+   "n100/n100_billing_invoice_045",
+   "n100/n100_billing_invoice_050",
+   "n100/n100_billing_invoice_055",
+   "n100/n100_billing_invoice_060",
+   "n100/n100_billing_invoice_065",
+   "n100/n100_billing_invoice_070",
+   "n100/n100_billing_invoice_075",
+   "n100/n100_billing_invoice_080",
+   "n100/n100_billing_invoice_085",
+   "n100/n100_billing_invoice_090",
+   "n100/n100_billing_invoice_095"
+  ],
+  "ranked": [
+   "n100/n100_getUserProfile",
+   "n100/n100_billing_invoice_000",
+   "n100/n100_billing_invoice_005",
+   "n100/n100_billing_invoice_010",
+   "n100/n100_billing_invoice_015",
+   "n100/n100_billing_invoice_020",
+   "n100/n100_billing_invoice_025",
+   "n100/n100_billing_invoice_030",
+   "n100/n100_billing_invoice_035",
+   "n100/n100_billing_invoice_040"
+  ],
+  "rank": 2
+ },
+ {
+  "catalog": "mock102",
+  "query": "find indexed documents",
+  "type": "synonym_outside_map",
+  "expected": [
+   "n100/n100_search_document_004",
+   "n100/n100_search_document_009",
+   "n100/n100_search_document_014",
+   "n100/n100_search_document_019",
+   "n100/n100_search_document_024",
+   "n100/n100_search_document_029",
+   "n100/n100_search_document_034",
+   "n100/n100_search_document_039",
+   "n100/n100_search_document_044",
+   "n100/n100_search_document_049",
+   "n100/n100_search_document_054",
+   "n100/n100_search_document_059",
+   "n100/n100_search_document_064",
+   "n100/n100_search_document_069",
+   "n100/n100_search_document_074",
+   "n100/n100_search_document_079",
+   "n100/n100_search_document_084",
+   "n100/n100_search_document_089",
+   "n100/n100_search_document_094",
+   "n100/n100_search_document_099"
+  ],
+  "ranked": [
+   "n100/n100_search_document_004",
+   "n100/n100_search_document_009",
+   "n100/n100_search_document_014",
+   "n100/n100_search_document_019",
+   "n100/n100_search_document_024",
+   "n100/n100_search_document_029",
+   "n100/n100_search_document_034",
+   "n100/n100_search_document_039",
+   "n100/n100_search_document_044",
+   "n100/n100_search_document_049"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "dlete invoice",
+  "type": "typo",
+  "expected": [
+   "n100/n100_delete_invoice"
+  ],
+  "ranked": [
+   "n100/n100_delete_invoice",
+   "n100/n100_billing_invoice_000",
+   "n100/n100_billing_invoice_005",
+   "n100/n100_billing_invoice_010",
+   "n100/n100_billing_invoice_015",
+   "n100/n100_billing_invoice_020",
+   "n100/n100_billing_invoice_025",
+   "n100/n100_billing_invoice_030",
+   "n100/n100_billing_invoice_035",
+   "n100/n100_billing_invoice_040"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "getUserProfle",
+  "type": "typo",
+  "expected": [
+   "n100/n100_getUserProfile"
+  ],
+  "ranked": [
+   "n100/n100_getUserProfile",
+   "n100/n100_logs_query_002",
+   "n100/n100_logs_query_007",
+   "n100/n100_logs_query_012",
+   "n100/n100_logs_query_017",
+   "n100/n100_logs_query_022",
+   "n100/n100_logs_query_027",
+   "n100/n100_logs_query_032",
+   "n100/n100_logs_query_037",
+   "n100/n100_logs_query_042"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "tikets",
+  "type": "typo",
+  "expected": [
+   "n100/n100_tickets_ticket_003",
+   "n100/n100_tickets_ticket_008",
+   "n100/n100_tickets_ticket_013",
+   "n100/n100_tickets_ticket_018",
+   "n100/n100_tickets_ticket_023",
+   "n100/n100_tickets_ticket_028",
+   "n100/n100_tickets_ticket_033",
+   "n100/n100_tickets_ticket_038",
+   "n100/n100_tickets_ticket_043",
+   "n100/n100_tickets_ticket_048",
+   "n100/n100_tickets_ticket_053",
+   "n100/n100_tickets_ticket_058",
+   "n100/n100_tickets_ticket_063",
+   "n100/n100_tickets_ticket_068",
+   "n100/n100_tickets_ticket_073",
+   "n100/n100_tickets_ticket_078",
+   "n100/n100_tickets_ticket_083",
+   "n100/n100_tickets_ticket_088",
+   "n100/n100_tickets_ticket_093",
+   "n100/n100_tickets_ticket_098"
+  ],
+  "ranked": [
+   "n100/n100_tickets_ticket_003",
+   "n100/n100_tickets_ticket_008",
+   "n100/n100_tickets_ticket_013",
+   "n100/n100_tickets_ticket_018",
+   "n100/n100_tickets_ticket_023",
+   "n100/n100_tickets_ticket_028",
+   "n100/n100_tickets_ticket_033",
+   "n100/n100_tickets_ticket_038",
+   "n100/n100_tickets_ticket_043",
+   "n100/n100_tickets_ticket_048"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "contacs crm",
+  "type": "typo",
+  "expected": [
+   "n100/n100_crm_contact_001",
+   "n100/n100_crm_contact_006",
+   "n100/n100_crm_contact_011",
+   "n100/n100_crm_contact_016",
+   "n100/n100_crm_contact_021",
+   "n100/n100_crm_contact_026",
+   "n100/n100_crm_contact_031",
+   "n100/n100_crm_contact_036",
+   "n100/n100_crm_contact_041",
+   "n100/n100_crm_contact_046",
+   "n100/n100_crm_contact_051",
+   "n100/n100_crm_contact_056",
+   "n100/n100_crm_contact_061",
+   "n100/n100_crm_contact_066",
+   "n100/n100_crm_contact_071",
+   "n100/n100_crm_contact_076",
+   "n100/n100_crm_contact_081",
+   "n100/n100_crm_contact_086",
+   "n100/n100_crm_contact_091",
+   "n100/n100_crm_contact_096"
+  ],
+  "ranked": [
+   "n100/n100_crm_contact_001",
+   "n100/n100_crm_contact_006",
+   "n100/n100_crm_contact_011",
+   "n100/n100_crm_contact_016",
+   "n100/n100_crm_contact_021",
+   "n100/n100_crm_contact_026",
+   "n100/n100_crm_contact_031",
+   "n100/n100_crm_contact_036",
+   "n100/n100_crm_contact_041",
+   "n100/n100_crm_contact_046"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "compact profile for camelCase lookup",
+  "type": "description_match",
+  "expected": [
+   "n100/n100_getUserProfile"
+  ],
+  "ranked": [
+   "n100/n100_getUserProfile",
+   "n100/n100_search_document_004",
+   "n100/n100_search_document_009",
+   "n100/n100_search_document_014",
+   "n100/n100_search_document_019",
+   "n100/n100_search_document_024",
+   "n100/n100_search_document_029",
+   "n100/n100_search_document_034",
+   "n100/n100_search_document_039",
+   "n100/n100_search_document_044"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "comment on a support ticket",
+  "type": "description_match",
+  "expected": [
+   "n100/n100_tickets_ticket_003",
+   "n100/n100_tickets_ticket_008",
+   "n100/n100_tickets_ticket_013",
+   "n100/n100_tickets_ticket_018",
+   "n100/n100_tickets_ticket_023",
+   "n100/n100_tickets_ticket_028",
+   "n100/n100_tickets_ticket_033",
+   "n100/n100_tickets_ticket_038",
+   "n100/n100_tickets_ticket_043",
+   "n100/n100_tickets_ticket_048",
+   "n100/n100_tickets_ticket_053",
+   "n100/n100_tickets_ticket_058",
+   "n100/n100_tickets_ticket_063",
+   "n100/n100_tickets_ticket_068",
+   "n100/n100_tickets_ticket_073",
+   "n100/n100_tickets_ticket_078",
+   "n100/n100_tickets_ticket_083",
+   "n100/n100_tickets_ticket_088",
+   "n100/n100_tickets_ticket_093",
+   "n100/n100_tickets_ticket_098"
+  ],
+  "ranked": [
+   "n100/n100_tickets_ticket_003",
+   "n100/n100_tickets_ticket_008",
+   "n100/n100_tickets_ticket_013",
+   "n100/n100_tickets_ticket_018",
+   "n100/n100_tickets_ticket_023",
+   "n100/n100_tickets_ticket_028",
+   "n100/n100_tickets_ticket_033",
+   "n100/n100_tickets_ticket_038",
+   "n100/n100_tickets_ticket_043",
+   "n100/n100_tickets_ticket_048"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "invoice by id",
+  "type": "description_match",
+  "expected": [
+   "n100/n100_delete_invoice"
+  ],
+  "ranked": [
+   "n100/n100_delete_invoice",
+   "n100/n100_billing_invoice_000",
+   "n100/n100_billing_invoice_005",
+   "n100/n100_billing_invoice_010",
+   "n100/n100_billing_invoice_015",
+   "n100/n100_billing_invoice_020",
+   "n100/n100_billing_invoice_025",
+   "n100/n100_billing_invoice_030",
+   "n100/n100_billing_invoice_035",
+   "n100/n100_billing_invoice_040"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "invoice",
+  "type": "ambiguous",
+  "expected": [
+   "n100/n100_billing_invoice_000",
+   "n100/n100_billing_invoice_005",
+   "n100/n100_billing_invoice_010",
+   "n100/n100_billing_invoice_015",
+   "n100/n100_billing_invoice_020",
+   "n100/n100_billing_invoice_025",
+   "n100/n100_billing_invoice_030",
+   "n100/n100_billing_invoice_035",
+   "n100/n100_billing_invoice_040",
+   "n100/n100_billing_invoice_045",
+   "n100/n100_billing_invoice_050",
+   "n100/n100_billing_invoice_055",
+   "n100/n100_billing_invoice_060",
+   "n100/n100_billing_invoice_065",
+   "n100/n100_billing_invoice_070",
+   "n100/n100_billing_invoice_075",
+   "n100/n100_billing_invoice_080",
+   "n100/n100_billing_invoice_085",
+   "n100/n100_billing_invoice_090",
+   "n100/n100_billing_invoice_095",
+   "n100/n100_delete_invoice"
+  ],
+  "ranked": [
+   "n100/n100_delete_invoice",
+   "n100/n100_billing_invoice_000",
+   "n100/n100_billing_invoice_005",
+   "n100/n100_billing_invoice_010",
+   "n100/n100_billing_invoice_015",
+   "n100/n100_billing_invoice_020",
+   "n100/n100_billing_invoice_025",
+   "n100/n100_billing_invoice_030",
+   "n100/n100_billing_invoice_035",
+   "n100/n100_billing_invoice_040"
+  ],
+  "rank": 1
+ },
+ {
+  "catalog": "mock102",
+  "query": "create",
+  "type": "ambiguous",
+  "expected": [
+   "n100/n100_billing_invoice_000",
+   "n100/n100_billing_invoice_005",
+   "n100/n100_billing_invoice_010",
+   "n100/n100_billing_invoice_015",
+   "n100/n100_billing_invoice_020",
+   "n100/n100_billing_invoice_025",
+   "n100/n100_billing_invoice_030",
+   "n100/n100_billing_invoice_035",
+   "n100/n100_billing_invoice_040",
+   "n100/n100_billing_invoice_045",
+   "n100/n100_billing_invoice_050",
+   "n100/n100_billing_invoice_055",
+   "n100/n100_billing_invoice_060",
+   "n100/n100_billing_invoice_065",
+   "n100/n100_billing_invoice_070",
+   "n100/n100_billing_invoice_075",
+   "n100/n100_billing_invoice_080",
+   "n100/n100_billing_invoice_085",
+   "n100/n100_billing_invoice_090",
+   "n100/n100_billing_invoice_095",
+   "n100/n100_tickets_ticket_003",
+   "n100/n100_tickets_ticket_008",
+   "n100/n100_tickets_ticket_013",
+   "n100/n100_tickets_ticket_018",
+   "n100/n100_tickets_ticket_023",
+   "n100/n100_tickets_ticket_028",
+   "n100/n100_tickets_ticket_033",
+   "n100/n100_tickets_ticket_038",
+   "n100/n100_tickets_ticket_043",
+   "n100/n100_tickets_ticket_048",
+   "n100/n100_tickets_ticket_053",
+   "n100/n100_tickets_ticket_058",
+   "n100/n100_tickets_ticket_063",
+   "n100/n100_tickets_ticket_068",
+   "n100/n100_tickets_ticket_073",
+   "n100/n100_tickets_ticket_078",
+   "n100/n100_tickets_ticket_083",
+   "n100/n100_tickets_ticket_088",
+   "n100/n100_tickets_ticket_093",
+   "n100/n100_tickets_ticket_098"
+  ],
+  "ranked": [
+   "n100/n100_tickets_ticket_003",
+   "n100/n100_tickets_ticket_008",
+   "n100/n100_tickets_ticket_013",
+   "n100/n100_tickets_ticket_018",
+   "n100/n100_tickets_ticket_023",
+   "n100/n100_tickets_ticket_028",
+   "n100/n100_tickets_ticket_033",
+   "n100/n100_tickets_ticket_038",
+   "n100/n100_tickets_ticket_043",
+   "n100/n100_tickets_ticket_048"
+  ],
+  "rank": 1
+ }
+]
