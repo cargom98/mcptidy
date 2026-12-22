@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mcptidy"
-version = "0.2.0"
+version = "0.3.0"
 description = "Audit mcp.json token burn and collapse noisy MCP servers behind two tools, with OS-keychain OAuth"
 readme = "README.md"
 license = "MIT"

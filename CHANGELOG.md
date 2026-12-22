@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
 ### Added
 
 - Hit-rate benchmark for `search_tools` under `benchmarks/hit_rate/`, with realistic catalogs built from public MCP `tools/list` dumps, 138 labeled queries, and a harness that reports top-1 / top-5 / top-10 / MRR@10. The headline metric is the 98 realistic queries.
@@ -91,7 +93,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Wrapped HTTP 401 detection for `mcp` 2.x Streamable HTTP. `proxy`, `serve`, and `audit` start OAuth when the client wraps a 401/403 in `ExceptionGroup` or `MCPError` ([#2](https://github.com/cargom98/mcptidy/pull/2)).
 
-[Unreleased]: https://github.com/cargom98/mcptidy/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/cargom98/mcptidy/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/cargom98/mcptidy/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/cargom98/mcptidy/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/cargom98/mcptidy/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/cargom98/mcptidy/compare/v0.1.1...v0.1.2
