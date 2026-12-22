@@ -17,13 +17,16 @@ From the repository root, with the package installed (`pip install -e .`):
 
 ```bash
 python benchmarks/hit_rate/harness.py
+python benchmarks/hit_rate/harness.py --mode bm25
 python benchmarks/hit_rate/assess.py
 ```
 
-`harness.py` scores the current ranker. `assess.py` compares that ranker with
-the v0.2.0 baseline snapshot and with each ranking change alone (typo blend,
-synonyms, name boost). Ranking is deterministic: the same catalogs, queries,
-and code produce the same top-1 / top-5 / top-10 / MRR@10.
+`harness.py` scores the current default ranker (hybrid with the bundled
+potion-base-4M model). Pass `--mode bm25` to score the lexical ranker.
+`assess.py` compares BM25 ranking with the v0.2.0 baseline snapshot and with
+each ranking change alone (typo blend, synonyms, name boost). Ranking is
+deterministic: the same catalogs, queries, and code produce the same
+top-1 / top-5 / top-10 / MRR@10.
 
 v0.2.0 baseline on the realistic catalogs, confirmed on commit `a12f2cd`:
 
@@ -31,8 +34,8 @@ v0.2.0 baseline on the realistic catalogs, confirmed on commit `a12f2cd`:
 | ---: | ---: | ---: | ---: |
 | 55.1% | 82.7% | 92.9% | 0.665 |
 
-See [ASSESSMENT.md](ASSESSMENT.md) for the measured effect of the ranking
-changes in this tree.
+See [ASSESSMENT.md](ASSESSMENT.md) for the measured effect of the BM25 ranking
+changes and of hybrid search with the bundled potion-base-4M model.
 
 ## Files
 

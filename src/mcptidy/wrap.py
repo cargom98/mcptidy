@@ -16,6 +16,8 @@ DEFAULT_MIN_TOOLS = 15
 DEFAULT_PROFILE = "default"
 DEFAULT_REQUIRE_SEARCH = True
 DEFAULT_MONITOR = True
+DEFAULT_SEARCH_MODE = "hybrid"
+SEARCH_MODES = ("bm25", "hybrid")
 
 
 def parse_name_list(value: str | None) -> set[str]:
@@ -60,16 +62,24 @@ def select_servers(
     return wrapped, kept
 
 
+def _normalize_mode(mode: str | None) -> str:
+    if mode in SEARCH_MODES:
+        return mode
+    return DEFAULT_SEARCH_MODE
+
+
 def mcptidy_server_entry(
     profile: str,
     *,
     require_search: bool = DEFAULT_REQUIRE_SEARCH,
     monitor: bool = DEFAULT_MONITOR,
     monitor_no_query: bool = False,
+    mode: str = DEFAULT_SEARCH_MODE,
 ) -> dict[str, Any]:
     args = ["mcptidy", "serve", "--profile", profile]
     # Write the effective flags so generated mcp.json stays explicit. Older
     # configs that omit them still pick up serve's defaults.
+    args.extend(["--mode", _normalize_mode(mode)])
     args.append("--require-search" if require_search else "--no-require-search")
     monitor_enabled = bool(monitor or monitor_no_query)
     args.append("--monitor" if monitor_enabled else "--no-monitor")
@@ -86,6 +96,7 @@ def build_wrapped_config(
     require_search: bool = DEFAULT_REQUIRE_SEARCH,
     monitor: bool = DEFAULT_MONITOR,
     monitor_no_query: bool = False,
+    mode: str = DEFAULT_SEARCH_MODE,
 ) -> dict[str, Any]:
     new_data = json.loads(json.dumps(config.data))
     servers = dict(new_data.get(config.servers_key) or {})
@@ -96,6 +107,7 @@ def build_wrapped_config(
         require_search=require_search,
         monitor=monitor,
         monitor_no_query=monitor_no_query,
+        mode=mode,
     )
     new_data[config.servers_key] = servers
     return new_data
@@ -163,6 +175,7 @@ async def wrap_config(
     require_search: bool = DEFAULT_REQUIRE_SEARCH,
     monitor: bool = DEFAULT_MONITOR,
     monitor_no_query: bool = False,
+    mode: str = DEFAULT_SEARCH_MODE,
 ) -> dict[str, Any]:
     config = resolve_config(config_path, client)
     if any(is_mcptidy_entry(name, spec) for name, spec in config.servers.items()):
@@ -178,6 +191,7 @@ async def wrap_config(
             f"No servers met the wrap criteria (min-tools={min_tools}). Nothing to change."
         )
     monitor_enabled = bool(monitor or monitor_no_query)
+    search_mode = _normalize_mode(mode)
     new_data = build_wrapped_config(
         config,
         wrapped,
@@ -185,6 +199,7 @@ async def wrap_config(
         require_search=require_search,
         monitor=monitor_enabled,
         monitor_no_query=monitor_no_query,
+        mode=search_mode,
     )
     before = config.path.read_text(encoding="utf-8")
     after = json.dumps(new_data, indent=2, ensure_ascii=False) + "\n"
@@ -215,6 +230,7 @@ async def wrap_config(
         "require_search": require_search,
         "monitor": monitor_enabled,
         "monitor_no_query": bool(monitor_no_query),
+        "mode": search_mode,
     }
     save_profile(profile, payload)
     config.path.write_text(after, encoding="utf-8")

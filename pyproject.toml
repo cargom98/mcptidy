@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mcptidy"
-version = "0.2.0"
+version = "0.3.0"
 description = "Audit mcp.json token burn and collapse noisy MCP servers behind two tools, with OS-keychain OAuth"
 readme = "README.md"
 license = "MIT"
@@ -31,6 +31,7 @@ dependencies = [
     "keyring>=25",
     "tiktoken>=0.7",
     "httpx>=0.27",
+    "model2vec>=0.13,<0.14",
 ]
 
 [project.scripts]
@@ -38,7 +39,7 @@ mcptidy = "mcptidy.cli:main"
 
 [project.optional-dependencies]
 embeddings = [
-    "numpy>=1.26",
+    "model2vec>=0.13,<0.14",
 ]
 fastmcp = [
     "fastmcp>=4.2,<5",
@@ -61,6 +62,9 @@ Changelog = "https://github.com/cargom98/mcptidy/blob/main/CHANGELOG.md"
 
 [tool.hatch.build.targets.wheel]
 only-packages = true
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/mcptidy/models/potion-base-4M" = "mcptidy/models/potion-base-4M"
 
 [tool.hatch.build.targets.sdist]
 include = [

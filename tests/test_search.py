@@ -63,7 +63,7 @@ def test_split_snake_and_camel_case():
 
 @pytest.mark.asyncio
 async def test_exact_name_search():
-    engine = SearchEngine()
+    engine = SearchEngine(mode="bm25")
     engine.build(_tools())
     hits = await engine.search("delete_invoice", limit=3)
     assert hits[0].name == "delete_invoice"
@@ -71,7 +71,7 @@ async def test_exact_name_search():
 
 @pytest.mark.asyncio
 async def test_camel_and_snake_queries():
-    engine = SearchEngine()
+    engine = SearchEngine(mode="bm25")
     engine.build(_tools())
     camel = await engine.search("list pull requests", limit=3)
     assert camel[0].name == "listPullRequests"
@@ -81,7 +81,7 @@ async def test_camel_and_snake_queries():
 
 @pytest.mark.asyncio
 async def test_fuzzy_typo():
-    engine = SearchEngine()
+    engine = SearchEngine(mode="bm25")
     engine.build(_tools())
     hits = await engine.search("delet invoice", limit=3)
     names = [hit.name for hit in hits]
@@ -90,7 +90,7 @@ async def test_fuzzy_typo():
 
 @pytest.mark.asyncio
 async def test_server_filter():
-    engine = SearchEngine()
+    engine = SearchEngine(mode="bm25")
     engine.build(_tools())
     hits = await engine.search("issue", limit=5, server="github")
     assert hits
@@ -211,7 +211,7 @@ def test_search_does_not_expand_to_list():
 
 @pytest.mark.asyncio
 async def test_typo_blend_ranks_delete_file_when_bm25_already_has_hits():
-    engine = SearchEngine()
+    engine = SearchEngine(mode="bm25")
     engine.build(_filesystem_tools())
     hits = await engine.search("dlete file", limit=5)
     names = [hit.qualified_name for hit in hits]
@@ -221,7 +221,7 @@ async def test_typo_blend_ranks_delete_file_when_bm25_already_has_hits():
 
 @pytest.mark.asyncio
 async def test_folder_and_picture_synonyms():
-    engine = SearchEngine()
+    engine = SearchEngine(mode="bm25")
     engine.build(_filesystem_tools())
     folder = await engine.search("make a new folder", limit=3)
     assert folder[0].name == "create_directory"
@@ -231,7 +231,7 @@ async def test_folder_and_picture_synonyms():
 
 @pytest.mark.asyncio
 async def test_webpage_synonym_finds_fetch():
-    engine = SearchEngine()
+    engine = SearchEngine(mode="bm25")
     engine.build(_filesystem_tools())
     hits = await engine.search("grab the contents of a webpage", limit=5)
     names = [hit.name for hit in hits]
@@ -258,7 +258,7 @@ async def test_name_boost_prefers_tool_name_over_description_only_match():
             description="List files and directories in a folder",
         ),
     ]
-    engine = SearchEngine()
+    engine = SearchEngine(mode="bm25")
     engine.build(tools)
     hits = await engine.search("directory tree", limit=3)
     assert hits[0].name == "directory_tree"
@@ -266,7 +266,7 @@ async def test_name_boost_prefers_tool_name_over_description_only_match():
 
 @pytest.mark.asyncio
 async def test_search_ranking_is_deterministic():
-    engine = SearchEngine()
+    engine = SearchEngine(mode="bm25")
     engine.build(_filesystem_tools())
     first = [hit.qualified_name for hit in await engine.search("write file", limit=5)]
     second = [hit.qualified_name for hit in await engine.search("write file", limit=5)]

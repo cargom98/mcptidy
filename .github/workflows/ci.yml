@@ -35,3 +35,35 @@ jobs:
         run: python -m build
       - name: Check distributions
         run: twine check --strict dist/*
+      - name: Verify bundled potion-base-4M files
+        run: |
+          python - <<'PY'
+          import tarfile
+          import zipfile
+          from pathlib import Path
+
+          needed = {
+              "mcptidy/models/potion-base-4M/config.json",
+              "mcptidy/models/potion-base-4M/tokenizer.json",
+              "mcptidy/models/potion-base-4M/model.safetensors",
+              "mcptidy/models/potion-base-4M/LICENSE",
+              "mcptidy/models/potion-base-4M/REVISION",
+          }
+          dist = Path("dist")
+          wheels = list(dist.glob("*.whl"))
+          sdists = list(dist.glob("*.tar.gz"))
+          assert wheels and sdists, dist
+          with zipfile.ZipFile(wheels[0]) as zf:
+              names = set(zf.namelist())
+              missing = sorted(needed - names)
+              assert not missing, f"wheel missing {missing}"
+              safetensors = zf.getinfo("mcptidy/models/potion-base-4M/model.safetensors")
+              assert safetensors.file_size > 10_000_000, safetensors.file_size
+          with tarfile.open(sdists[0], "r:gz") as tf:
+              names = {"/".join(Path(name).parts[1:]) for name in tf.getnames()}
+              expected = {f"src/{item}" for item in needed}
+              missing = sorted(expected - names)
+              assert not missing, f"sdist missing {missing}"
+          print(f"wheel {wheels[0].name} {wheels[0].stat().st_size} bytes")
+          print(f"sdist {sdists[0].name} {sdists[0].stat().st_size} bytes")
+          PY

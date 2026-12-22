@@ -24,14 +24,15 @@ uv tool install mcptidy
 pip install mcptidy
 ```
 
+The default install includes hybrid search: the bundled `minishlab/potion-base-4M` model and the `model2vec` runtime. Hybrid never downloads weights at runtime.
+
 Optional extras:
 
 - `mcptidy[fastmcp]` — FastMCP 4.x `enable_mcptidy` helper
-- `mcptidy[embeddings]` — `--mode hybrid` ranking
+- `mcptidy[embeddings]` — alias for the same `model2vec` runtime already required by the base install
 
 ```bash
 pip install 'mcptidy[fastmcp]'
-pip install 'mcptidy[embeddings]'
 ```
 
 ## 60-second quickstart
@@ -83,7 +84,7 @@ After `uvx mcptidy wrap` (servers under `--min-tools`, default 15, stay put):
     "tiny": { "command": "uvx", "args": ["some-small-server"] },
     "mcptidy": {
       "command": "uvx",
-      "args": ["mcptidy", "serve", "--profile", "default", "--require-search", "--monitor"]
+      "args": ["mcptidy", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"]
     }
   }
 }
@@ -138,7 +139,7 @@ Privacy: monitoring never records tokens, headers, argument values, or result bo
 
 `--min-tools 1` routes every server through mcptidy. Pair that with a client rule telling the model to call `search_tools` before `call_tool` and to copy the tool name and signature from the search result. `unwrap` restores the original config.
 
-Default ranking is BM25 with `snake_case` / `camelCase` splitting, a modest boost for tool-name matches, typo matching blended into every query, and a bidirectional synonym map. `--mode hybrid` fuses BM25 with an embedder via Reciprocal Rank Fusion. If embeddings are unavailable, search falls back to BM25.
+Default ranking is **hybrid**. BM25 still uses `snake_case` / `camelCase` splitting, a modest boost for tool-name matches, typo matching blended into every query, and a bidirectional synonym map. Hybrid fuses that BM25 ranking with the bundled `minishlab/potion-base-4M` static embedder via Reciprocal Rank Fusion. The model files ship inside the package (revision `9b3cff412d30be9ae8603fe10224c224f3401869`) and load offline. If the model or `model2vec` runtime is unavailable, search falls back to BM25 with a warning and does not download anything. Opt out with `--mode bm25`.
 
 `serve` and `proxy` write logs to stderr only. stdout is MCP JSON-RPC.
 
@@ -147,10 +148,10 @@ Default ranking is BM25 with `snake_case` / `camelCase` splitting, a modest boos
 | Command | Purpose |
 | --- | --- |
 | `mcptidy audit [--config PATH] [--client cursor\|vscode\|claude\|kiro\|windsurf] [--json]` | Per-server tool counts, token estimates, wrap projection. One failed server does not abort the rest. |
-| `mcptidy wrap [--profile NAME] [--min-tools N] [--only s1,s2] [--exclude s1,s2] [--dry-run] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | Collapse selected servers behind one `mcptidy` entry. Search-first mode and monitoring are on by default and written into the generated `serve` args. |
+| `mcptidy wrap [--profile NAME] [--min-tools N] [--only s1,s2] [--exclude s1,s2] [--dry-run] [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | Collapse selected servers behind one `mcptidy` entry. Hybrid search, search-first mode, and monitoring are on by default and written into the generated `serve` args. |
 | `mcptidy unwrap [--profile NAME]` | Restore the original config. |
-| `mcptidy serve --profile NAME [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | Stdio proxy used by the rewritten `mcp.json`. Search-first mode rejects undiscovered `call_tool` names. Monitoring records local usage events. Both are on by default. |
-| `mcptidy proxy URL [--client-id ID] [--redirect-port PORT] [--name SLUG] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | One remote HTTP/OAuth server over stdio. Search-first mode and monitoring are on by default. |
+| `mcptidy serve --profile NAME [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | Stdio proxy used by the rewritten `mcp.json`. Hybrid ranking, search-first mode, and monitoring are on by default. Search-first mode rejects undiscovered `call_tool` names. Monitoring records local usage events. |
+| `mcptidy proxy URL [--client-id ID] [--redirect-port PORT] [--name SLUG] [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | One remote HTTP/OAuth server over stdio. Hybrid ranking, search-first mode, and monitoring are on by default. |
 | `mcptidy dashboard [--port N] [--no-browser]` | Localhost usage dashboard at `http://127.0.0.1:8787/` by default. |
 | `mcptidy auth status` / `mcptidy auth logout TARGET` | Inspect or clear keychain OAuth sessions. |
 
@@ -187,7 +188,7 @@ enable_mcptidy(mcp)
 mcp.run()
 ```
 
-Install the extra with `pip install 'mcptidy[fastmcp]'`. `enable_mcptidy` subclasses FastMCP's `BaseSearchTransform` and uses mcptidy's BM25 + fuzzy ranking and compact result lines. It composes with `fastmcp-apikey-oauth`: authentication stays on `FastMCP(auth=...)`, discovery stays on the transform. mcptidy does not import or depend on `fastmcp-apikey-oauth`.
+Install the extra with `pip install 'mcptidy[fastmcp]'`. `enable_mcptidy` subclasses FastMCP's `BaseSearchTransform` and uses mcptidy's default hybrid ranking (BM25 fused with the bundled potion-base-4M model) and compact result lines. Pass `mode="bm25"` to opt out. It composes with `fastmcp-apikey-oauth`: authentication stays on `FastMCP(auth=...)`, discovery stays on the transform. mcptidy does not import or depend on `fastmcp-apikey-oauth`.
 
 `enable_mcptidy(mcp)` applies the same search-first rule by default and appends it to the server instructions. Tools passed as `always_visible` stay callable without a search. Pass `require_search=False` to opt out.
 
@@ -238,4 +239,4 @@ python -m build
 twine check --strict dist/*
 ```
 
-Python 3.11+. MIT License. Copyright 2026 Carlos Gomez.
+The bundled potion-base-4M weights are MIT-licensed; see `src/mcptidy/models/potion-base-4M/LICENSE`. Python 3.11+. MIT License. Copyright 2026 Carlos Gomez.

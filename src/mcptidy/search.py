@@ -1,4 +1,4 @@
-"""BM25 + identifier splitting + fuzzy matching, with optional hybrid RRF."""
+"""BM25 + identifier splitting + fuzzy matching, with hybrid RRF by default."""
 
 from __future__ import annotations
 
@@ -280,7 +280,7 @@ class SearchEngine:
     tools: list[IndexedTool] = field(default_factory=list)
     synonyms: dict[str, list[str]] | None = None
     embedder: Embedder | None = None
-    mode: str = "bm25"
+    mode: str = "hybrid"
     name_boost: float = NAME_BOOST
     fuzzy_blend: float = FUZZY_BLEND
     _index: BM25Index = field(default_factory=BM25Index)
@@ -295,8 +295,23 @@ class SearchEngine:
         self._name_index.build([_name_text(tool) for tool in self.tools], self.synonyms)
         self._vectors = None
 
+    def _ensure_embedder(self) -> None:
+        if self.mode != "hybrid" or self.embedder is not None:
+            return
+        try:
+            from mcptidy.embeddings import default_embedder
+
+            self.embedder = default_embedder()
+        except Exception as exc:
+            log.warning("hybrid search unavailable (%s); falling back to BM25", exc)
+            self.embedder = None
+            self.mode = "bm25"
+
     async def ensure_vectors(self) -> None:
-        if self.mode != "hybrid" or self.embedder is None or self._vectors is not None:
+        if self.mode != "hybrid":
+            return
+        self._ensure_embedder()
+        if self.embedder is None or self._vectors is not None:
             return
         try:
             self._vectors = await self.embedder.embed([tool.searchable_text() for tool in self.tools])
@@ -365,10 +380,10 @@ class SearchEngine:
     async def search(self, query: str, limit: int = 5, server: str | None = None) -> list[IndexedTool]:
         limit = max(1, min(limit, 25))
         lexical = self._lexical(query, max(limit, 10), server)
-        if self.mode != "hybrid" or self.embedder is None:
+        if self.mode != "hybrid":
             return lexical[:limit]
         await self.ensure_vectors()
-        if not self._vectors:
+        if self.mode != "hybrid" or self.embedder is None or not self._vectors:
             return lexical[:limit]
         try:
             query_vec = (await self.embedder.embed([query]))[0]

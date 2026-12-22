@@ -1,8 +1,9 @@
-"""Optional embedder interface for hybrid search.
+"""Embedders for hybrid search.
 
-The core install does not pull ML packages. ``mcptidy[embeddings]`` currently
-ships the protocol plus a deterministic hashing embedder used when no external
-model is configured. Callers can inject any object with ``async embed(texts)``.
+Default hybrid ranking uses the bundled ``minishlab/potion-base-4M`` static
+model. The weights ship inside this package, so loading never contacts
+Hugging Face or any other network host. ``HashingEmbedder`` remains available
+as a deterministic reference embedder that needs no ML runtime.
 """
 
 from __future__ import annotations
@@ -10,16 +11,24 @@ from __future__ import annotations
 import hashlib
 import math
 from collections.abc import Sequence
+from importlib.resources import as_file, files
+from pathlib import Path
+from typing import Any
 
 from mcptidy.search import split_identifier
+
+POTION_MODEL_NAME = "minishlab/potion-base-4M"
+POTION_MODEL_REVISION = "9b3cff412d30be9ae8603fe10224c224f3401869"
+POTION_MODEL_FILES = ("config.json", "tokenizer.json", "model.safetensors")
+
+_POTION_MODEL: Any = None
 
 
 class HashingEmbedder:
     """Cheap local embedder: hashed bag-of-tokens into a fixed vector.
 
     This is not a semantic model. It exists so hybrid RRF can be exercised
-    without downloading weights, and so ``--mode hybrid`` still runs when
-    numpy/sentence-transformers are absent.
+    without the bundled potion model, including as a benchmark reference.
     """
 
     def __init__(self, dim: int = 64) -> None:
@@ -40,5 +49,68 @@ class HashingEmbedder:
         return [v / norm for v in vec]
 
 
-def default_embedder() -> HashingEmbedder:
-    return HashingEmbedder()
+class PotionEmbedder:
+    """Static embedder backed by the bundled potion-base-4M model."""
+
+    def __init__(self, model: Any) -> None:
+        self._model = model
+        self.model_name = POTION_MODEL_NAME
+        self.revision = POTION_MODEL_REVISION
+
+    async def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        vectors = self._model.encode(list(texts))
+        return [[float(value) for value in row] for row in vectors]
+
+
+def bundled_model_dir() -> Path:
+    """Return the on-disk directory of the bundled potion-base-4M files.
+
+    Wheels install the package unpacked, so this is a real directory. Callers
+    that only need to load the model should use ``load_potion_model()``.
+    """
+
+    resource = files("mcptidy").joinpath("models/potion-base-4M")
+    path = Path(str(resource))
+    if path.is_dir():
+        return path
+    raise FileNotFoundError(f"bundled {POTION_MODEL_NAME} directory is not available on disk: {resource}")
+
+
+def _require_bundled_files(model_dir: Path) -> None:
+    missing = [name for name in POTION_MODEL_FILES if not (model_dir / name).is_file()]
+    if missing:
+        raise FileNotFoundError(
+            f"bundled {POTION_MODEL_NAME} is missing {', '.join(missing)} under {model_dir}"
+        )
+
+
+def load_potion_model() -> Any:
+    """Load the bundled StaticModel from package data. Never downloads."""
+
+    global _POTION_MODEL
+    if _POTION_MODEL is not None:
+        return _POTION_MODEL
+
+    resource = files("mcptidy").joinpath("models/potion-base-4M")
+    with as_file(resource) as model_dir:
+        path = Path(model_dir)
+        _require_bundled_files(path)
+        from model2vec import StaticModel
+
+        # Local directory + force_download=False: from_pretrained must not
+        # treat this as a Hugging Face repo id or fetch anything.
+        _POTION_MODEL = StaticModel.from_pretrained(path, force_download=False)
+    return _POTION_MODEL
+
+
+def reset_potion_model_cache() -> None:
+    """Drop the cached StaticModel. Used by tests."""
+
+    global _POTION_MODEL
+    _POTION_MODEL = None
+
+
+def default_embedder() -> PotionEmbedder:
+    return PotionEmbedder(load_potion_model())
