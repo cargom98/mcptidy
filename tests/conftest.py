@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def mcptidy_home(tmp_path, monkeypatch):
     home = tmp_path / "mcptidy-home"
     home.mkdir()

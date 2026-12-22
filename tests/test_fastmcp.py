@@ -33,6 +33,13 @@ async def test_enable_mcptidy_exposes_two_compact_tools():
         tools = listed.tools if hasattr(listed, "tools") else listed
         names = sorted(tool.name for tool in tools)
         assert names == ["call_tool", "search_tools"]
+        assert mcp.instructions is not None
+        assert "Search-first mode is required" in mcp.instructions
+        blocked = await client.call_tool(
+            "call_tool",
+            {"tool_name": "delete_invoice", "arguments": {"invoice_id": "inv_9"}},
+        )
+        assert "has not been discovered" in _text(blocked)
         search = await client.call_tool("search_tools", {"query": "delete invoice", "limit": 3})
         text = _text(search)
         assert "delete_invoice" in text
@@ -158,7 +165,7 @@ async def test_fastmcp_monitor_records_search_and_call(mcptidy_home):
         """Delete an invoice by id."""
         return f"deleted:{invoice_id}"
 
-    enable_mcptidy(mcp, monitor=True)
+    enable_mcptidy(mcp)
     async with Client(mcp) as client:
         await client.call_tool("search_tools", {"query": "delete invoice", "limit": 3})
         called = await client.call_tool(
@@ -178,6 +185,50 @@ async def test_fastmcp_monitor_records_search_and_call(mcptidy_home):
     searches = [event for event in events if event.get("type") == "search"]
     assert searches
     assert searches[-1]["query"] == "delete invoice"
+
+
+@pytest.mark.asyncio
+async def test_fastmcp_opt_out_allows_direct_call_and_skips_monitor(mcptidy_home):
+    mcp = FastMCP("billing")
+
+    @mcp.tool
+    def delete_invoice(invoice_id: str) -> str:
+        """Delete an invoice by id."""
+        return f"deleted:{invoice_id}"
+
+    enable_mcptidy(mcp, require_search=False, monitor=False)
+    assert "Search-first mode is required" not in (mcp.instructions or "")
+    async with Client(mcp) as client:
+        called = await client.call_tool(
+            "call_tool",
+            {"tool_name": "delete_invoice", "arguments": {"invoice_id": "inv_3"}},
+        )
+        assert "deleted:inv_3" in _text(called)
+    from mcptidy.monitor import load_usage_events
+
+    assert load_usage_events() == []
+
+
+@pytest.mark.asyncio
+async def test_fastmcp_monitor_no_query_omits_query_text(mcptidy_home):
+    mcp = FastMCP("billing")
+
+    @mcp.tool
+    def delete_invoice(invoice_id: str) -> str:
+        """Delete an invoice by id."""
+        return f"deleted:{invoice_id}"
+
+    enable_mcptidy(mcp, monitor_no_query=True)
+    async with Client(mcp) as client:
+        await client.call_tool("search_tools", {"query": "private customer acme", "limit": 2})
+    from mcptidy.monitor import load_usage_events
+
+    events = load_usage_events()
+    searches = [event for event in events if event.get("type") == "search"]
+    assert searches
+    assert "query" not in searches[-1]
+    assert searches[-1]["query_stored"] is False
+    assert "private customer acme" not in str(events)
 
 
 def _text(result) -> str:

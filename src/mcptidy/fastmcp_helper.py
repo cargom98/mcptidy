@@ -119,8 +119,8 @@ def _build_transform_class():
             mode: str = "bm25",
             embedder: Any = None,
             synonyms: dict[str, list[str]] | None = None,
-            require_search: bool = False,
-            monitor: bool = False,
+            require_search: bool = True,
+            monitor: bool = True,
             monitor_no_query: bool = False,
         ) -> None:
             super().__init__(
@@ -282,16 +282,17 @@ def enable_mcptidy(mcp: Any, **options: Any) -> Any:
     ``FastMCP(auth=...)`` and discovery stays on this transform. There is no
     import or runtime dependency on ``fastmcp-apikey-oauth``.
 
-    ``require_search=True`` rejects ``call_tool`` until ``search_tools`` has
-    returned that tool, and appends the requirement to the server instructions.
-    Tools passed in ``always_visible`` stay callable without a search. The
-    default is off.
+    ``require_search`` defaults to on: ``call_tool`` is rejected until
+    ``search_tools`` has returned that tool, and the requirement is appended to
+    the server instructions. Pass ``require_search=False`` to opt out. Tools
+    passed in ``always_visible`` stay callable without a search.
 
-    ``monitor=True`` appends local usage events under ``~/.mcptidy/usage/``.
-    ``monitor_no_query=True`` enables monitoring and omits search query text.
+    ``monitor`` defaults to on and appends local usage events under
+    ``~/.mcptidy/usage/``. Pass ``monitor=False`` to opt out.
+    ``monitor_no_query=True`` keeps monitoring on and omits search query text.
     """
 
-    require_search = bool(options.get("require_search", False))
+    require_search = bool(options.get("require_search", True))
     transform_cls = _build_transform_class()
     transform = transform_cls(**options)
     mcp.add_transform(transform)

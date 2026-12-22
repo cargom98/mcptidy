@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 from mcp import Client
 
@@ -227,4 +229,30 @@ def test_serve_and_proxy_pass_require_search(monkeypatch):
     assert main(["serve", "--profile", "default", "--require-search"]) == 0
     assert main(["proxy", "https://example.com/mcp", "--no-oauth", "--require-search"]) == 0
     assert main(["serve", "--profile", "default"]) == 0
-    assert seen == [True, True, False]
+    assert main(["proxy", "https://example.com/mcp", "--no-oauth"]) == 0
+    assert main(["serve", "--profile", "default", "--no-require-search"]) == 0
+    assert main(["proxy", "https://example.com/mcp", "--no-oauth", "--no-require-search"]) == 0
+    assert seen == [True, True, True, True, False, False]
+
+
+def test_legacy_serve_args_without_flags_use_new_defaults(monkeypatch, mcptidy_home):
+    """Older wrapped mcp.json entries omit --require-search/--monitor; serve defaults them on."""
+
+    seen: list[tuple[bool, bool]] = []
+
+    async def fake_run(runtime: ProxyRuntime) -> None:
+        seen.append((runtime.require_search, runtime.monitor.enabled))
+
+    profile = {
+        "name": "legacy",
+        "wrapped_servers": {"github": {"command": "unused"}},
+        "require_search": False,
+        "monitor": False,
+    }
+    profile_file = mcptidy_home / "profiles" / "legacy.json"
+    profile_file.parent.mkdir(parents=True)
+    profile_file.write_text(json.dumps(profile), encoding="utf-8")
+
+    monkeypatch.setattr("mcptidy.runtime.run_stdio", fake_run)
+    assert main(["serve", "--profile", "legacy"]) == 0
+    assert seen == [(True, True)]

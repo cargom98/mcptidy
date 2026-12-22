@@ -14,6 +14,8 @@ from mcptidy.tokens import count_payload_tokens
 
 DEFAULT_MIN_TOOLS = 15
 DEFAULT_PROFILE = "default"
+DEFAULT_REQUIRE_SEARCH = True
+DEFAULT_MONITOR = True
 
 
 def parse_name_list(value: str | None) -> set[str]:
@@ -61,15 +63,16 @@ def select_servers(
 def mcptidy_server_entry(
     profile: str,
     *,
-    require_search: bool = False,
-    monitor: bool = False,
+    require_search: bool = DEFAULT_REQUIRE_SEARCH,
+    monitor: bool = DEFAULT_MONITOR,
     monitor_no_query: bool = False,
 ) -> dict[str, Any]:
     args = ["mcptidy", "serve", "--profile", profile]
-    if require_search:
-        args.append("--require-search")
-    if monitor or monitor_no_query:
-        args.append("--monitor")
+    # Write the effective flags so generated mcp.json stays explicit. Older
+    # configs that omit them still pick up serve's defaults.
+    args.append("--require-search" if require_search else "--no-require-search")
+    monitor_enabled = bool(monitor or monitor_no_query)
+    args.append("--monitor" if monitor_enabled else "--no-monitor")
     if monitor_no_query:
         args.append("--monitor-no-query")
     return {"command": "uvx", "args": args}
@@ -80,8 +83,8 @@ def build_wrapped_config(
     wrapped_names: list[str],
     profile: str,
     *,
-    require_search: bool = False,
-    monitor: bool = False,
+    require_search: bool = DEFAULT_REQUIRE_SEARCH,
+    monitor: bool = DEFAULT_MONITOR,
     monitor_no_query: bool = False,
 ) -> dict[str, Any]:
     new_data = json.loads(json.dumps(config.data))
@@ -157,8 +160,8 @@ async def wrap_config(
     exclude: set[str],
     dry_run: bool,
     tool_counts: dict[str, int] | None = None,
-    require_search: bool = False,
-    monitor: bool = False,
+    require_search: bool = DEFAULT_REQUIRE_SEARCH,
+    monitor: bool = DEFAULT_MONITOR,
     monitor_no_query: bool = False,
 ) -> dict[str, Any]:
     config = resolve_config(config_path, client)
