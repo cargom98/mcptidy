@@ -47,6 +47,53 @@ def one_line_summary(description: str | None, limit: int = 120) -> str:
     return text[: limit - 1].rstrip() + "…"
 
 
+def _optional_bool(value: Any) -> bool | None:
+    if isinstance(value, bool):
+        return value
+    return None
+
+
+def annotation_hints(tool: Any) -> tuple[bool | None, bool | None]:
+    """Return (readOnlyHint, destructiveHint) from an MCP or FastMCP tool.
+
+    Missing annotations stay ``None``. Callers must not guess from the tool name.
+    """
+
+    annotations = getattr(tool, "annotations", None)
+    if annotations is None and isinstance(tool, dict):
+        annotations = tool.get("annotations")
+    if annotations is None:
+        return None, None
+    data: dict[str, Any]
+    if hasattr(annotations, "model_dump"):
+        dumped = annotations.model_dump(mode="json", by_alias=True, exclude_none=False)
+        data = dumped if isinstance(dumped, dict) else {}
+    elif isinstance(annotations, dict):
+        data = annotations
+    else:
+        data = {
+            "readOnlyHint": getattr(
+                annotations, "read_only_hint", getattr(annotations, "readOnlyHint", None)
+            ),
+            "destructiveHint": getattr(
+                annotations, "destructive_hint", getattr(annotations, "destructiveHint", None)
+            ),
+        }
+    read_only = data.get("readOnlyHint", data.get("read_only_hint"))
+    destructive = data.get("destructiveHint", data.get("destructive_hint"))
+    return _optional_bool(read_only), _optional_bool(destructive)
+
+
+def classify_access(read_only_hint: bool | None, destructive_hint: bool | None) -> str:
+    """Classify a tool as read, write, or unknown using MCP annotations only."""
+
+    if destructive_hint is True or read_only_hint is False:
+        return "write"
+    if read_only_hint is True:
+        return "read"
+    return "unknown"
+
+
 @dataclass
 class IndexedTool:
     server: str
@@ -54,6 +101,12 @@ class IndexedTool:
     description: str | None
     input_schema: dict[str, Any] = field(default_factory=dict)
     title: str | None = None
+    read_only_hint: bool | None = None
+    destructive_hint: bool | None = None
+
+    @property
+    def access(self) -> str:
+        return classify_access(self.read_only_hint, self.destructive_hint)
 
     @property
     def qualified_name(self) -> str:
@@ -107,12 +160,15 @@ def tool_from_mcp(server: str, tool: Any) -> IndexedTool:
         schema = schema.model_dump(mode="json", by_alias=True, exclude_none=True)
     if not isinstance(schema, dict):
         schema = {}
+    read_only_hint, destructive_hint = annotation_hints(tool)
     return IndexedTool(
         server=server,
         name=str(tool.name),
         description=getattr(tool, "description", None),
         input_schema=schema,
         title=getattr(tool, "title", None),
+        read_only_hint=read_only_hint,
+        destructive_hint=destructive_hint,
     )
 
 

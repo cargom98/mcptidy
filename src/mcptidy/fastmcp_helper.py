@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Sequence
 from typing import Annotated, Any
 
-from mcptidy.catalog import IndexedTool, compact_signature, one_line_summary
+from mcptidy.catalog import IndexedTool, annotation_hints, classify_access, compact_signature, one_line_summary
+from mcptidy.monitor import UsageMonitor, elapsed_ms, result_token_count
 from mcptidy.search import SearchEngine
 
 
@@ -29,12 +31,15 @@ def _tool_to_indexed(tool: Any) -> IndexedTool:
     schema = getattr(tool, "parameters", None) or {}
     if not isinstance(schema, dict):
         schema = {}
+    read_only_hint, destructive_hint = annotation_hints(tool)
     return IndexedTool(
         server="fastmcp",
         name=str(tool.name),
         description=getattr(tool, "description", None),
         input_schema=schema,
         title=getattr(tool, "title", None),
+        read_only_hint=read_only_hint,
+        destructive_hint=destructive_hint,
     )
 
 
@@ -115,6 +120,8 @@ def _build_transform_class():
             embedder: Any = None,
             synonyms: dict[str, list[str]] | None = None,
             require_search: bool = False,
+            monitor: bool = False,
+            monitor_no_query: bool = False,
         ) -> None:
             super().__init__(
                 max_results=max_results,
@@ -128,6 +135,12 @@ def _build_transform_class():
             self._by_name: dict[str, Any] = {}
             self._require_search = require_search
             self._discovered: set[str] = set()
+            self._monitor = UsageMonitor(
+                enabled=bool(monitor or monitor_no_query),
+                store_query=not bool(monitor_no_query),
+                source="fastmcp",
+            )
+            self._monitor_ready = False
 
         def _make_search_tool(self) -> Any:
             transform = self
@@ -141,25 +154,48 @@ def _build_transform_class():
                 ctx: Context = None,  # type: ignore[assignment]
             ) -> str:
                 """Search for tools. An empty query lists the server without tool schemas."""
+                started = time.perf_counter()
                 query_text = query.strip() if isinstance(query, str) else ""
                 server_name = server.strip() if isinstance(server, str) and server.strip() else None
                 server_label = _fastmcp_server_name(ctx)
-                catalog = await transform.get_tool_catalog(ctx)
-                if not query_text and server_name is None:
-                    return _catalog_text(server_label, len(catalog))
-                if server_name is not None and server_name != server_label:
-                    return (
-                        f"Unknown server {server_name!r}. Wrapped servers: {server_label}. "
-                        "Pass that server name or a keyword query to inspect tools."
+                kind = "query"
+                result_count = 0
+                try:
+                    catalog = await transform.get_tool_catalog(ctx)
+                    if not transform._monitor_ready:
+                        transform._monitor.configure_runtime(
+                            require_search=transform._require_search, servers=[server_label]
+                        )
+                        transform._monitor.connection(server_label, "connected", 0, len(catalog))
+                        transform._monitor_ready = True
+                    if not query_text and server_name is None:
+                        kind = "catalog"
+                        result_count = 1
+                        return _catalog_text(server_label, len(catalog))
+                    if server_name is not None and server_name != server_label:
+                        kind = "list_server"
+                        return (
+                            f"Unknown server {server_name!r}. Wrapped servers: {server_label}. "
+                            "Pass that server name or a keyword query to inspect tools."
+                        )
+                    hidden = [tool for tool in catalog if tool.name not in transform._always_visible]
+                    if query_text:
+                        results = list(await transform._search(hidden, query_text, limit=limit))
+                    else:
+                        kind = "list_server"
+                        cap = max(1, min(int(limit), 25))
+                        results = list(hidden)[:cap]
+                    result_count = len(results)
+                    transform._remember(results)
+                    return _compact_results(results)
+                finally:
+                    transform._monitor.search(
+                        query=query_text,
+                        server=server_name,
+                        result_count=result_count,
+                        latency_ms=elapsed_ms(started),
+                        kind=kind,
                     )
-                hidden = [tool for tool in catalog if tool.name not in transform._always_visible]
-                if query_text:
-                    results = list(await transform._search(hidden, query_text, limit=limit))
-                else:
-                    cap = max(1, min(int(limit), 25))
-                    results = list(hidden)[:cap]
-                transform._remember(results)
-                return _compact_results(results)
 
             return Tool.from_function(fn=search_tools, name=self._search_tool_name)
 
@@ -174,19 +210,51 @@ def _build_transform_class():
                 """Call a tool by name with a flat arguments object."""
                 from fastmcp.exceptions import NotFoundError
 
-                if tool_name in {transform._call_tool_name, transform._search_tool_name}:
-                    raise ValueError(
-                        f"{tool_name!r} is a synthetic search tool and cannot be called via call_tool"
+                started = time.perf_counter()
+                outcome = "success"
+                access = "unknown"
+                text = ""
+                discovered = tool_name in transform._discovered or tool_name in transform._always_visible
+                try:
+                    catalog = await transform.get_tool_catalog(ctx)
+                    matched = next((tool for tool in catalog if tool.name == tool_name), None)
+                    if matched is not None:
+                        indexed = _tool_to_indexed(matched)
+                        access = classify_access(indexed.read_only_hint, indexed.destructive_hint)
+                    if tool_name in {transform._call_tool_name, transform._search_tool_name}:
+                        outcome = "unknown_tool"
+                        raise ValueError(
+                            f"{tool_name!r} is a synthetic search tool and cannot be called via call_tool"
+                        )
+                    if matched is None:
+                        outcome = "unknown_tool"
+                        raise NotFoundError(f"Unknown tool: {tool_name!r}")
+                    if (
+                        transform._require_search
+                        and tool_name not in transform._always_visible
+                        and tool_name not in transform._discovered
+                    ):
+                        outcome = "blocked_require_search"
+                        text = _undiscovered_fastmcp_message(tool_name)
+                        return text
+                    try:
+                        result = await ctx.fastmcp.call_tool(tool_name, arguments)
+                    except Exception:
+                        outcome = "upstream_error"
+                        raise
+                    text = result if isinstance(result, str) else str(result)
+                    return result
+                finally:
+                    transform._monitor.call(
+                        tool_name=tool_name,
+                        server=_fastmcp_server_name(ctx),
+                        tool=tool_name,
+                        outcome=outcome,
+                        access=access,
+                        latency_ms=elapsed_ms(started),
+                        result_tokens=result_token_count(text) if text else 0,
+                        discovered_via_search=discovered,
                     )
-                if not any(tool.name == tool_name for tool in await transform.get_tool_catalog(ctx)):
-                    raise NotFoundError(f"Unknown tool: {tool_name!r}")
-                if (
-                    transform._require_search
-                    and tool_name not in transform._always_visible
-                    and tool_name not in transform._discovered
-                ):
-                    return _undiscovered_fastmcp_message(tool_name)
-                return await ctx.fastmcp.call_tool(tool_name, arguments)
 
             return Tool.from_function(fn=call_tool, name=self._call_tool_name)
 
@@ -218,6 +286,9 @@ def enable_mcptidy(mcp: Any, **options: Any) -> Any:
     returned that tool, and appends the requirement to the server instructions.
     Tools passed in ``always_visible`` stay callable without a search. The
     default is off.
+
+    ``monitor=True`` appends local usage events under ``~/.mcptidy/usage/``.
+    ``monitor_no_query=True`` enables monitoring and omits search query text.
     """
 
     require_search = bool(options.get("require_search", False))

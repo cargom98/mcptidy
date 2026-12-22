@@ -28,6 +28,14 @@ def backups_dir() -> Path:
     return mcptidy_home() / "backups"
 
 
+def usage_dir() -> Path:
+    return mcptidy_home() / "usage"
+
+
+def usage_live_dir() -> Path:
+    return usage_dir() / "live"
+
+
 def profile_path(name: str) -> Path:
     safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in name) or "default"
     return profiles_dir() / f"{safe}.json"
@@ -110,5 +118,14 @@ def ensure_private_dir(path: Path) -> None:
 def write_private_file(path: Path, text: str) -> None:
     ensure_private_dir(path.parent)
     path.write_text(text, encoding="utf-8")
+    if os.name != "nt":
+        os.chmod(path, 0o600)
+
+
+def append_private_line(path: Path, line: str) -> None:
+    ensure_private_dir(path.parent)
+    payload = line if line.endswith("\n") else line + "\n"
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(payload)
     if os.name != "nt":
         os.chmod(path, 0o600)

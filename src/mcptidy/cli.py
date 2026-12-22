@@ -47,6 +47,16 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Write --require-search into the generated mcptidy serve args",
     )
+    wrap.add_argument(
+        "--monitor",
+        action="store_true",
+        help="Write --monitor into the generated mcptidy serve args",
+    )
+    wrap.add_argument(
+        "--monitor-no-query",
+        action="store_true",
+        help="Enable monitoring and omit search query text from stored events",
+    )
 
     unwrap = sub.add_parser("unwrap", help="Restore the original mcp.json from a saved profile")
     _add_config_flags(unwrap)
@@ -59,6 +69,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--require-search",
         action="store_true",
         help="Reject call_tool until search_tools has returned that tool",
+    )
+    serve.add_argument(
+        "--monitor",
+        action="store_true",
+        help="Append local usage events under ~/.mcptidy/usage/",
+    )
+    serve.add_argument(
+        "--monitor-no-query",
+        action="store_true",
+        help="With --monitor, omit search query text from stored events",
     )
 
     proxy = sub.add_parser("proxy", help="Proxy one remote HTTP/OAuth MCP server over stdio")
@@ -73,6 +93,20 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Reject call_tool until search_tools has returned that tool",
     )
+    proxy.add_argument(
+        "--monitor",
+        action="store_true",
+        help="Append local usage events under ~/.mcptidy/usage/",
+    )
+    proxy.add_argument(
+        "--monitor-no-query",
+        action="store_true",
+        help="With --monitor, omit search query text from stored events",
+    )
+
+    dashboard = sub.add_parser("dashboard", help="Serve a localhost usage dashboard")
+    dashboard.add_argument("--port", type=int, default=8787, help="Loopback port (default: 8787)")
+    dashboard.add_argument("--no-browser", action="store_true", help="Do not open a browser window")
 
     auth = sub.add_parser("auth", help="Inspect or clear stored OAuth sessions")
     auth_sub = auth.add_subparsers(dest="auth_command", required=True)
@@ -100,6 +134,8 @@ def main(argv: list[str] | None = None) -> int:
             return asyncio.run(_cmd_proxy(args))
         if args.command == "auth":
             return _cmd_auth(args)
+        if args.command == "dashboard":
+            return _cmd_dashboard(args)
     except BrokenPipeError:
         return 0
     except Exception as exc:
@@ -129,6 +165,8 @@ async def _cmd_wrap(args: argparse.Namespace) -> int:
         exclude=parse_name_list(args.exclude),
         dry_run=args.dry_run,
         require_search=args.require_search,
+        monitor=args.monitor,
+        monitor_no_query=args.monitor_no_query,
     )
     if args.dry_run:
         sys.stdout.write(result["diff"] or "(no diff)\n")
@@ -154,7 +192,13 @@ async def _cmd_serve(args: argparse.Namespace) -> int:
     from mcptidy.runtime import ProxyRuntime, run_stdio, servers_from_profile
 
     servers = servers_from_profile(args.profile)
-    runtime = ProxyRuntime(servers, mode=args.mode, oauth=True, require_search=args.require_search)
+    runtime = ProxyRuntime(
+        servers,
+        mode=args.mode,
+        oauth=True,
+        require_search=args.require_search,
+        monitor=_monitor_from_args(args, source="serve", profile=args.profile),
+    )
     await run_stdio(runtime)
     return 0
 
@@ -173,8 +217,24 @@ async def _cmd_proxy(args: argparse.Namespace) -> int:
         redirect_port=args.redirect_port,
         target_name=slug,
         require_search=args.require_search,
+        monitor=_monitor_from_args(args, source="proxy", profile=slug),
     )
     await run_stdio(runtime)
+    return 0
+
+
+def _monitor_from_args(args: argparse.Namespace, *, source: str, profile: str | None):
+    from mcptidy.monitor import UsageMonitor
+
+    enabled = bool(getattr(args, "monitor", False) or getattr(args, "monitor_no_query", False))
+    store_query = not bool(getattr(args, "monitor_no_query", False))
+    return UsageMonitor(enabled=enabled, store_query=store_query, source=source, profile=profile)
+
+
+def _cmd_dashboard(args: argparse.Namespace) -> int:
+    from mcptidy.dashboard import serve_dashboard
+
+    serve_dashboard(port=args.port, open_browser=not args.no_browser)
     return 0
 
 

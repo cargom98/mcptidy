@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mcptidy usage</title>
+  <style>
+    :root {
+      --bg: #12140f;
+      --panel: #1b1e17;
+      --ink: #ece7d8;
+      --muted: #a39c88;
+      --line: #2d3226;
+      --ok: #8fbf6a;
+      --warn: #d7a441;
+      --bad: #d36b5a;
+      --read: #7eb0c9;
+      --write: #d0896a;
+      --unknown: #b7b09c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 15px/1.45 "IBM Plex Sans", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    header {
+      padding: 20px 24px 12px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: baseline;
+    }
+    h1 { margin: 0; font-size: 22px; letter-spacing: 0.02em; }
+    h2 { margin: 0 0 12px; font-size: 16px; color: var(--muted); font-weight: 600; }
+    .live { color: var(--ok); font-variant-numeric: tabular-nums; }
+    .stale { color: var(--warn); }
+    main { padding: 20px 24px 40px; display: grid; gap: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    .card, section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .metric { font-size: 26px; font-variant-numeric: tabular-nums; }
+    .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .pill {
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      font-size: 12px;
+    }
+    .connected { color: var(--ok); }
+    .unavailable, .failed { color: var(--bad); }
+    .oauth_required { color: var(--warn); }
+    .read { color: var(--read); }
+    .write { color: var(--write); }
+    .unknown { color: var(--unknown); }
+    ul.findings { margin: 0; padding-left: 18px; }
+    ul.findings li { margin: 6px 0; }
+    .empty { color: var(--muted); }
+    code { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>mcptidy usage</h1>
+      <div class="label">Localhost dashboard · events stay on this machine</div>
+    </div>
+    <div id="live-state" class="stale">connecting…</div>
+  </header>
+  <main>
+    <section>
+      <h2>Current status</h2>
+      <div class="grid" id="metrics"></div>
+      <div id="servers" style="margin-top:14px"></div>
+    </section>
+    <section>
+      <h2>Recent activity</h2>
+      <div id="recent"></div>
+    </section>
+    <section>
+      <h2>Usage report</h2>
+      <div class="grid" id="report-metrics"></div>
+      <h2 style="margin-top:16px">Calls by server</h2>
+      <div id="server-table"></div>
+      <h2 style="margin-top:16px">Calls by tool</h2>
+      <div id="tool-table"></div>
+    </section>
+    <section>
+      <h2>Analysis</h2>
+      <div id="analysis"></div>
+    </section>
+  </main>
+  <script>
+    const liveState = document.getElementById("live-state");
+
+    function el(tag, text, className) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
+    function metric(label, value) {
+      const card = el("div", null, "card");
+      card.appendChild(el("div", label, "label"));
+      card.appendChild(el("div", value, "metric"));
+      return card;
+    }
+
+    function table(headers, rows) {
+      if (!rows.length) return el("div", "No rows yet.", "empty");
+      const tbl = document.createElement("table");
+      const thead = document.createElement("thead");
+      const hr = document.createElement("tr");
+      headers.forEach((header) => hr.appendChild(el("th", header)));
+      thead.appendChild(hr);
+      tbl.appendChild(thead);
+      const tbody = document.createElement("tbody");
+      rows.forEach((row) => {
+        const tr = document.createElement("tr");
+        row.forEach((cell) => {
+          const td = document.createElement("td");
+          if (cell instanceof Node) td.appendChild(cell);
+          else td.textContent = cell === null || cell === undefined ? "" : String(cell);
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      tbl.appendChild(tbody);
+      return tbl;
+    }
+
+    function pill(text, className) {
+      return el("span", text, "pill " + (className || ""));
+    }
+
+    function render(snapshot) {
+      const status = snapshot.status || {};
+      const report = snapshot.report || {};
+      const analysis = snapshot.analysis || {};
+      const totals = report.totals || {};
+      const sessions = status.live_sessions || [];
+      liveState.className = sessions.length ? "live" : "stale";
+      liveState.textContent = sessions.length
+        ? sessions.length + " live session" + (sessions.length === 1 ? "" : "s")
+        : "no live proxy · showing stored events";
+
+      const metrics = document.getElementById("metrics");
+      metrics.replaceChildren(
+        metric("Events", status.event_count || 0),
+        metric("Live sessions", sessions.length),
+        metric("Servers", Object.keys(status.servers || {}).length),
+        metric("Calls", totals.calls || 0)
+      );
+
+      const servers = document.getElementById("servers");
+      const serverRows = Object.entries(status.servers || {}).map(([name, info]) => [
+        name,
+        pill(info.status || "unknown", info.status || ""),
+        info.tool_count,
+        info.error || "",
+        info.profile || info.source || ""
+      ]);
+      servers.replaceChildren(table(["Server", "Status", "Tools", "Error", "Session"], serverRows));
+
+      const recent = document.getElementById("recent");
+      const recentRows = (status.recent || []).slice(0, 25).map((event) => [
+        event.ts || "",
+        event.type || "",
+        event.server || "",
+        event.tool || event.tool_name || event.query || event.kind || "",
+        event.outcome || (event.result_count !== undefined ? event.result_count + " hits" : ""),
+        event.access ? pill(event.access, event.access) : "",
+        event.latency_ms !== undefined ? event.latency_ms + " ms" : (event.duration_ms !== undefined ? event.duration_ms + " ms" : "")
+      ]);
+      recent.replaceChildren(table(["Time", "Type", "Server", "Detail", "Outcome", "Access", "Latency"], recentRows));
+
+      const reportMetrics = document.getElementById("report-metrics");
+      const access = report.access || {};
+      reportMetrics.replaceChildren(
+        metric("Read", access.read || 0),
+        metric("Write", access.write || 0),
+        metric("Unknown", access.unknown || 0),
+        metric("Error rate", totals.calls ? Math.round(((totals.errors || 0) / totals.calls) * 100) + "%" : "—"),
+        metric("Avg latency", totals.avg_call_latency_ms != null ? totals.avg_call_latency_ms + " ms" : "—"),
+        metric("Search-before-call", totals.search_before_call_rate != null ? Math.round(totals.search_before_call_rate * 100) + "%" : "—")
+      );
+
+      document.getElementById("server-table").replaceChildren(table(
+        ["Server", "Calls", "Errors", "Error rate", "Avg ms", "Read", "Write", "Unknown"],
+        (report.servers || []).map((row) => [
+          row.server, row.calls, row.errors, row.error_rate, row.avg_latency_ms, row.read || 0, row.write || 0, row.unknown || 0
+        ])
+      ));
+      document.getElementById("tool-table").replaceChildren(table(
+        ["Tool", "Access", "Calls", "Errors", "Avg ms", "Result tokens"],
+        (report.tools || []).map((row) => [
+          row.tool, pill(row.access || "unknown", row.access || "unknown"), row.calls, row.errors, row.avg_latency_ms, row.result_tokens_total || 0
+        ])
+      ));
+
+      const analysisRoot = document.getElementById("analysis");
+      analysisRoot.replaceChildren();
+      const blocks = [
+        ["Searches with no results", analysis.empty_searches, (item) => (item.query_stored === false ? "(query omitted)" : (item.query || "(empty)")) + (item.server ? " · " + item.server : "")],
+        ["Tools called without a prior search hit", analysis.undiscovered_calls, (item) => (item.server ? item.server + "/" : "") + (item.tool || "") + " · " + (item.outcome || "")],
+        ["Frequently failing tools", analysis.failing_tools, (item) => item.tool + " · " + item.errors + "/" + item.calls + " errors"],
+        ["Slow tools", analysis.slow_tools, (item) => item.tool + " · avg " + item.avg_latency_ms + " ms"],
+        ["Servers that repeatedly fail to connect", analysis.flaky_servers, (item) => item.server + " · " + item.failures + " failures"],
+        ["Wrapped servers never used", analysis.unused_wrapped_servers, (item) => item.profile + " · " + item.server]
+      ];
+      blocks.forEach(([title, items, format]) => {
+        analysisRoot.appendChild(el("h2", title));
+        const list = el("ul", null, "findings");
+        if (!items || !items.length) {
+          list.appendChild(el("li", "None in the stored events.", "empty"));
+        } else {
+          items.slice(0, 12).forEach((item) => list.appendChild(el("li", format(item))));
+        }
+        analysisRoot.appendChild(list);
+      });
+    }
+
+    async function refresh() {
+      const response = await fetch("/api/snapshot", { cache: "no-store" });
+      render(await response.json());
+    }
+
+    refresh().catch(() => {
+      liveState.textContent = "dashboard API unavailable";
+    });
+
+    const source = new EventSource("/api/events");
+    source.onmessage = (message) => {
+      try { render(JSON.parse(message.data)); }
+      catch (err) { /* keep last render */ }
+    };
+    source.onerror = () => {
+      liveState.className = "stale";
+    };
+  </script>
+</body>
+</html>
