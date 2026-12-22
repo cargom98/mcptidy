@@ -5,6 +5,29 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- Opt-in usage monitoring from [#6](https://github.com/cargom98/mcptidy/pull/6): `--monitor` on `serve`, `proxy`, and `wrap`, plus `enable_mcptidy(mcp, monitor=True)`. Events append as JSONL under `~/.mcptidy/usage/` (`MCPTIDY_HOME` overrides the directory). `wrap --monitor` writes `--monitor` into the generated `mcptidy serve` args; `unwrap` still restores the original config.
+- `--monitor-no-query` records the same events without search query text.
+- `mcptidy dashboard [--port N] [--no-browser]` serves a localhost usage UI bound to **127.0.0.1 only**, at [http://127.0.0.1:8787/](http://127.0.0.1:8787/) by default. The page shows live server status, recent activity, usage reports, and analysis findings, and updates over server-sent events.
+- Call events classify each tool as read, write, or unknown from MCP `readOnlyHint` and `destructiveHint`. Tools without those hints stay `unknown`. Names are not used to guess.
+- Monitoring never records tokens, headers, argument values, or result bodies. Result size is a `tiktoken` `o200k_base` token count only. Recording failures are ignored so the proxy keeps serving `search_tools` and `call_tool`. Usage files use user-only permissions on POSIX. OAuth tokens remain in the OS keychain.
+
+### Changed
+
+- **Behavior change:** search-first mode and usage monitoring are now **on by default** for `serve`, `proxy`, `wrap`, and `enable_mcptidy()` ([#7](https://github.com/cargom98/mcptidy/pull/7)). `call_tool` rejects a tool until `search_tools` has returned it, and local usage events are recorded unless you opt out.
+- Opt out with `--no-require-search` and `--no-monitor` on `serve`, `proxy`, and `wrap`. For FastMCP, pass `require_search=False` or `monitor=False` to `enable_mcptidy()`. `--require-search` and `--monitor` remain accepted as explicit enables, so existing configs that already include those flags keep working. `--monitor-no-query` still keeps monitoring on and omits search query text.
+- Server `instructions` include the search-first rule whenever that mode is active.
+- New wraps write the effective flags into `mcp.json` (`--require-search --monitor`, or the `--no-*` opt-outs).
+- Compatibility: `serve` reads runtime flags from its CLI args, not from historical profile booleans. Older wraps stored `"require_search": false` / `"monitor": false` because those features were opt-in, and older `mcp.json` entries typically look like `mcptidy serve --profile default` with no extra flags. After upgrade, those configs pick up the new defaults. A stored profile `false` from an earlier wrap is not treated as an opt-out. To keep the old behavior, add `--no-require-search` and/or `--no-monitor` to the `serve` args, or wrap again with those flags.
+- The proxy still exposes exactly two tools: `search_tools` and `call_tool`.
+
+### Fixed
+
+- Dashboard live-session checks on Windows use `OpenProcess` instead of `os.kill(pid, 0)`, which terminates the process on Windows ([#6](https://github.com/cargom98/mcptidy/pull/6)).
+
 ## [0.1.3] - 2026-12-21
 
 ### Added
@@ -52,6 +75,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Wrapped HTTP 401 detection for `mcp` 2.x Streamable HTTP. `proxy`, `serve`, and `audit` start OAuth when the client wraps a 401/403 in `ExceptionGroup` or `MCPError` ([#2](https://github.com/cargom98/mcptidy/pull/2)).
 
+[0.2.0]: https://github.com/cargom98/mcptidy/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/cargom98/mcptidy/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/cargom98/mcptidy/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/cargom98/mcptidy/compare/v0.1.0...v0.1.1
