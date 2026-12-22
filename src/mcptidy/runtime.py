@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import time
 from contextlib import AsyncExitStack
 from typing import Any
 
@@ -12,6 +14,7 @@ from mcptidy.auth_detect import http_auth_challenge
 from mcptidy.catalog import IndexedTool
 from mcptidy.config import ServerSpec, parse_server
 from mcptidy.log import get_logger
+from mcptidy.monitor import DISABLED_MONITOR, UsageMonitor, elapsed_ms, result_token_count
 from mcptidy.oauth_store import KeyringOAuthStore
 from mcptidy.search import SearchEngine, format_search_results
 from mcptidy.upstream import connect_spec, list_all_tools
@@ -48,6 +51,7 @@ class ProxyRuntime:
         open_browser: bool = True,
         target_name: str | None = None,
         require_search: bool = False,
+        monitor: UsageMonitor | None = None,
     ) -> None:
         self.servers = servers
         self.mode = mode if mode in {"bm25", "hybrid"} else "bm25"
@@ -57,6 +61,7 @@ class ProxyRuntime:
         self.open_browser = open_browser
         self.target_name = target_name
         self.require_search = require_search
+        self.monitor = monitor if monitor is not None else DISABLED_MONITOR
         self.engine = SearchEngine(mode=self.mode, embedder=_load_embedder(self.mode))
         self.tools: dict[str, IndexedTool] = {}
         self._clients: dict[str, Any] = {}
@@ -79,8 +84,10 @@ class ProxyRuntime:
                 # HTTP servers with static bearer headers can still run; OAuth servers fail closed later.
                 log.warning("keychain not ready for OAuth (%s)", exc)
                 store = None
+        self.monitor.configure_runtime(require_search=self.require_search, servers=list(self.servers))
         indexed: list[IndexedTool] = []
         for name, spec in self.servers.items():
+            started = time.perf_counter()
             try:
                 client, listed = await self._connect_and_list(spec, store)
                 self._clients[name] = client
@@ -94,12 +101,17 @@ class ProxyRuntime:
                 if store is not None and spec.url:
                     store.remember_target(self.target_name or name, spec.url)
                 log.info("indexed %s tools from %s", len(listed), name)
+                self.monitor.connection(name, "connected", elapsed_ms(started), len(listed))
             except Exception as exc:
                 self.errors[name] = str(exc)
                 log.error("failed to connect %s: %s", name, exc)
+                self.monitor.connection(
+                    name, "failed", elapsed_ms(started), 0, error=_short_error(str(exc), limit=160)
+                )
         self.engine.build(indexed)
         if self.mode == "hybrid":
             await self.engine.ensure_vectors()
+        self.monitor.write_live()
 
     async def _connect_and_list(self, spec: ServerSpec, store: KeyringOAuthStore | None):
         """Connect, listing tools. HTTP servers are tried without OAuth first."""
@@ -128,6 +140,7 @@ class ProxyRuntime:
             needs_auth = await http_auth_challenge(first, spec.url, headers=spec.headers or None)
             if not needs_auth:
                 raise
+            self.monitor.connection(spec.name, "oauth_required", 0, 0, error=_short_error(str(first), limit=160))
             if store is None:
                 raise RuntimeError("OS keychain is required for OAuth MCP servers") from first
             log.info("%s requires OAuth; starting browser login", spec.name)
@@ -206,50 +219,117 @@ class ProxyRuntime:
         return text
 
     async def search_tools(self, query: str = "", limit: int = 5, server: str | None = None) -> str:
+        started = time.perf_counter()
         query = "" if query is None else str(query)
         server_name = None if server is None else str(server).strip() or None
-        if not query.strip():
-            if server_name is None:
-                return self.format_server_catalog()
-            return self._list_server_tools(server_name, limit)
-        matches = await self.engine.search(query, limit=limit, server=server_name)
-        self._mark_discovered(matches)
-        text = format_search_results(matches)
-        if self.errors:
-            failed = ", ".join(f"{name} ({err})" for name, err in self.errors.items())
-            text += f"\n\nUnavailable servers: {failed}"
-        return text
+        kind = "query"
+        result_count = 0
+        try:
+            if not query.strip():
+                if server_name is None:
+                    kind = "catalog"
+                    result_count = len(self.servers)
+                    return self.format_server_catalog()
+                kind = "list_server"
+                text = self._list_server_tools(server_name, limit)
+                if server_name in self.servers and server_name not in self.errors:
+                    result_count = min(
+                        self._normalize_limit(limit),
+                        sum(1 for tool in self.tools.values() if tool.server == server_name),
+                    )
+                return text
+            matches = await self.engine.search(query, limit=limit, server=server_name)
+            self._mark_discovered(matches)
+            result_count = len(matches)
+            text = format_search_results(matches)
+            if self.errors:
+                failed = ", ".join(f"{name} ({err})" for name, err in self.errors.items())
+                text += f"\n\nUnavailable servers: {failed}"
+            return text
+        finally:
+            self.monitor.search(
+                query=query,
+                server=server_name,
+                result_count=result_count,
+                latency_ms=elapsed_ms(started),
+                kind=kind,
+            )
 
     async def call_tool(self, tool_name: str, arguments: dict[str, Any] | None = None) -> str:
-        if isinstance(arguments, str):
-            try:
-                arguments = json.loads(arguments)
-            except json.JSONDecodeError:
-                return "arguments must be a JSON object, not a raw string"
-        tool = self.resolve_tool(tool_name)
-        if tool is None:
-            if self.require_search:
-                return (
-                    f"Unknown tool {tool_name!r}. "
-                    "Run search_tools with a keyword query or a server name to inspect the exact "
-                    "tool name and input schema before calling call_tool."
-                )
-            suggestions = await self.engine.search(tool_name, limit=5)
-            hint = format_search_results(suggestions)
-            return f"Unknown tool {tool_name!r}. Closest matches:\n{hint}"
-        if self.require_search and (tool.server, tool.name) not in self._discovered:
-            return _undiscovered_tool_message(tool)
-        errors = validate_arguments(tool.input_schema, arguments)
-        if errors:
-            return format_schema_hint(tool.qualified_name, tool.input_schema, errors)
-        client = self._clients.get(tool.server)
-        if client is None:
-            return f"Upstream server {tool.server!r} is not connected: {self.errors.get(tool.server, 'unknown error')}"
+        started = time.perf_counter()
+        requested = "" if tool_name is None else str(tool_name)
+        outcome = "success"
+        tool: IndexedTool | None = None
+        text = ""
         try:
-            result = await client.call_tool(tool.name, arguments or {})
-        except Exception as exc:
-            return f"Upstream call failed for {tool.qualified_name}: {exc}"
-        return _render_call_result(result)
+            if isinstance(arguments, str):
+                try:
+                    arguments = json.loads(arguments)
+                except json.JSONDecodeError:
+                    outcome = "invalid_arguments"
+                    text = "arguments must be a JSON object, not a raw string"
+                    return text
+            tool = self.resolve_tool(requested)
+            if tool is None:
+                outcome = "unknown_tool"
+                if self.require_search:
+                    text = (
+                        f"Unknown tool {requested!r}. "
+                        "Run search_tools with a keyword query or a server name to inspect the exact "
+                        "tool name and input schema before calling call_tool."
+                    )
+                    return text
+                suggestions = await self.engine.search(requested, limit=5)
+                hint = format_search_results(suggestions)
+                text = f"Unknown tool {requested!r}. Closest matches:\n{hint}"
+                return text
+            if self.require_search and (tool.server, tool.name) not in self._discovered:
+                outcome = "blocked_require_search"
+                text = _undiscovered_tool_message(tool)
+                return text
+            errors = validate_arguments(tool.input_schema, arguments)
+            if errors:
+                outcome = "invalid_arguments"
+                text = format_schema_hint(tool.qualified_name, tool.input_schema, errors)
+                return text
+            client = self._clients.get(tool.server)
+            if client is None:
+                outcome = "server_unavailable"
+                text = (
+                    f"Upstream server {tool.server!r} is not connected: "
+                    f"{self.errors.get(tool.server, 'unknown error')}"
+                )
+                return text
+            try:
+                result = await client.call_tool(tool.name, arguments or {})
+            except Exception as exc:
+                outcome = "upstream_error"
+                text = f"Upstream call failed for {tool.qualified_name}: {exc}"
+                return text
+            if getattr(result, "is_error", False) or getattr(result, "isError", False):
+                outcome = "upstream_error"
+            text = _render_call_result(result)
+            return text
+        finally:
+            discovered = False
+            access = "unknown"
+            server_name = None
+            bare_tool = None
+            if tool is not None:
+                discovered = (tool.server, tool.name) in self._discovered
+                access = tool.access
+                server_name = tool.server
+                bare_tool = tool.name
+            self.monitor.call(
+                tool_name=requested,
+                server=server_name,
+                tool=bare_tool,
+                outcome=outcome,
+                access=access,
+                latency_ms=elapsed_ms(started),
+                result_tokens=result_token_count(text) if text else 0,
+                discovered_via_search=discovered,
+            )
 
     def _mark_discovered(self, tools: list[IndexedTool]) -> None:
         for tool in tools:
@@ -319,10 +399,26 @@ def build_mcp_server(runtime: ProxyRuntime) -> MCPServer:
     return mcp
 
 
+async def _heartbeat(runtime: ProxyRuntime) -> None:
+    while True:
+        await asyncio.sleep(5)
+        runtime.monitor.write_live()
+
+
 async def run_stdio(runtime: ProxyRuntime) -> None:
     await runtime.start()
     mcp = build_mcp_server(runtime)
+    heartbeat: asyncio.Task[None] | None = None
+    if runtime.monitor.enabled:
+        heartbeat = asyncio.create_task(_heartbeat(runtime))
     try:
         await mcp.run_stdio_async()
     finally:
+        if heartbeat is not None:
+            heartbeat.cancel()
+            try:
+                await heartbeat
+            except asyncio.CancelledError:
+                pass
+        runtime.monitor.close()
         await runtime.aclose()

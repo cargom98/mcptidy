@@ -58,10 +58,20 @@ def select_servers(
     return wrapped, kept
 
 
-def mcptidy_server_entry(profile: str, *, require_search: bool = False) -> dict[str, Any]:
+def mcptidy_server_entry(
+    profile: str,
+    *,
+    require_search: bool = False,
+    monitor: bool = False,
+    monitor_no_query: bool = False,
+) -> dict[str, Any]:
     args = ["mcptidy", "serve", "--profile", profile]
     if require_search:
         args.append("--require-search")
+    if monitor or monitor_no_query:
+        args.append("--monitor")
+    if monitor_no_query:
+        args.append("--monitor-no-query")
     return {"command": "uvx", "args": args}
 
 
@@ -71,12 +81,19 @@ def build_wrapped_config(
     profile: str,
     *,
     require_search: bool = False,
+    monitor: bool = False,
+    monitor_no_query: bool = False,
 ) -> dict[str, Any]:
     new_data = json.loads(json.dumps(config.data))
     servers = dict(new_data.get(config.servers_key) or {})
     for name in wrapped_names:
         servers.pop(name, None)
-    servers["mcptidy"] = mcptidy_server_entry(profile, require_search=require_search)
+    servers["mcptidy"] = mcptidy_server_entry(
+        profile,
+        require_search=require_search,
+        monitor=monitor,
+        monitor_no_query=monitor_no_query,
+    )
     new_data[config.servers_key] = servers
     return new_data
 
@@ -141,6 +158,8 @@ async def wrap_config(
     dry_run: bool,
     tool_counts: dict[str, int] | None = None,
     require_search: bool = False,
+    monitor: bool = False,
+    monitor_no_query: bool = False,
 ) -> dict[str, Any]:
     config = resolve_config(config_path, client)
     if any(is_mcptidy_entry(name, spec) for name, spec in config.servers.items()):
@@ -155,7 +174,15 @@ async def wrap_config(
         raise RuntimeError(
             f"No servers met the wrap criteria (min-tools={min_tools}). Nothing to change."
         )
-    new_data = build_wrapped_config(config, wrapped, profile, require_search=require_search)
+    monitor_enabled = bool(monitor or monitor_no_query)
+    new_data = build_wrapped_config(
+        config,
+        wrapped,
+        profile,
+        require_search=require_search,
+        monitor=monitor_enabled,
+        monitor_no_query=monitor_no_query,
+    )
     before = config.path.read_text(encoding="utf-8")
     after = json.dumps(new_data, indent=2, ensure_ascii=False) + "\n"
     result = {
@@ -183,6 +210,8 @@ async def wrap_config(
         "kept_servers": result["kept"],
         "min_tools": min_tools,
         "require_search": require_search,
+        "monitor": monitor_enabled,
+        "monitor_no_query": bool(monitor_no_query),
     }
     save_profile(profile, payload)
     config.path.write_text(after, encoding="utf-8")

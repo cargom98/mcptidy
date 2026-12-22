@@ -106,6 +106,30 @@ The MCP server `instructions` also name each wrapped server, its tool count, and
 uvx mcptidy wrap --min-tools 1 --require-search
 ```
 
+## Usage monitoring
+
+Monitoring is off by default. Pass `--monitor` to `serve`, `proxy`, or `wrap`. `wrap --monitor` writes `--monitor` into the generated `mcptidy serve` args; `unwrap` still restores the original `mcp.json`. `--monitor-no-query` turns monitoring on and omits search query text from stored events.
+
+```bash
+uvx mcptidy wrap --min-tools 1 --monitor
+uvx mcptidy dashboard --no-browser
+# open http://127.0.0.1:8787/
+```
+
+When monitoring is on, mcptidy appends one JSON line per event under `~/.mcptidy/usage/` (`MCPTIDY_HOME` overrides the directory). Files use user-only permissions on POSIX. A live session snapshot is written beside those files so the dashboard can show which servers are connected.
+
+Stored fields:
+
+- connections: server, outcome (`connected`, `failed`, `oauth_required`), duration, tool count
+- `search_tools`: query text (unless `--monitor-no-query`), server filter, result count, latency, search kind
+- `call_tool`: server, tool, outcome (`success`, `upstream_error`, `unknown_tool`, `blocked_require_search`, `invalid_arguments`, `server_unavailable`), latency, result size in `tiktoken` `o200k_base` tokens, whether the tool had already been returned by `search_tools`, and read/write/unknown from MCP annotations
+
+Read vs write uses `readOnlyHint` and `destructiveHint` when the upstream tool publishes them. Read-only is read. Not read-only or destructive is write. Tools without those hints stay `unknown`. mcptidy does not guess from tool names.
+
+`mcptidy dashboard [--port N] [--no-browser]` serves a local web UI bound to **127.0.0.1 only**. The page shows current server status, recent activity, usage reports (calls per server and tool, read/write/unknown split, error rates, latency, search-before-call rate), and analysis findings: searches with no results, tools called without a prior search hit, frequently failing or slow tools, servers that repeatedly fail to connect, and wrapped servers never used. The page updates over server-sent events as new usage lines are appended. Displayed names are escaped in the browser.
+
+Privacy: monitoring never records tokens, headers, argument values, or result bodies. Result size is a token count only. Recording failures are ignored so the proxy keeps serving `search_tools` and `call_tool`. stdout stays MCP JSON-RPC. OAuth tokens remain in the OS keychain.
+
 `--min-tools 1` routes every server through mcptidy. Pair that with a client rule telling the model to call `search_tools` before `call_tool` and to copy the tool name and signature from the search result. `unwrap` restores the original config.
 
 Default ranking is BM25 with `snake_case` / `camelCase` splitting, fuzzy fallback for typos, and a small synonym map. `--mode hybrid` fuses BM25 with an embedder via Reciprocal Rank Fusion. If embeddings are unavailable, search falls back to BM25.
@@ -117,10 +141,11 @@ Default ranking is BM25 with `snake_case` / `camelCase` splitting, fuzzy fallbac
 | Command | Purpose |
 | --- | --- |
 | `mcptidy audit [--config PATH] [--client cursor\|vscode\|claude\|kiro\|windsurf] [--json]` | Per-server tool counts, token estimates, wrap projection. One failed server does not abort the rest. |
-| `mcptidy wrap [--profile NAME] [--min-tools N] [--only s1,s2] [--exclude s1,s2] [--dry-run] [--require-search]` | Collapse selected servers behind one `mcptidy` entry. `--require-search` writes that flag into the generated `serve` args. |
+| `mcptidy wrap [--profile NAME] [--min-tools N] [--only s1,s2] [--exclude s1,s2] [--dry-run] [--require-search] [--monitor] [--monitor-no-query]` | Collapse selected servers behind one `mcptidy` entry. `--require-search` and `--monitor` are written into the generated `serve` args. |
 | `mcptidy unwrap [--profile NAME]` | Restore the original config. |
-| `mcptidy serve --profile NAME [--mode bm25\|hybrid] [--require-search]` | Stdio proxy used by the rewritten `mcp.json`. `--require-search` rejects undiscovered `call_tool` names. |
-| `mcptidy proxy URL [--client-id ID] [--redirect-port PORT] [--name SLUG] [--require-search]` | One remote HTTP/OAuth server over stdio. |
+| `mcptidy serve --profile NAME [--mode bm25\|hybrid] [--require-search] [--monitor] [--monitor-no-query]` | Stdio proxy used by the rewritten `mcp.json`. `--require-search` rejects undiscovered `call_tool` names. `--monitor` records local usage events. |
+| `mcptidy proxy URL [--client-id ID] [--redirect-port PORT] [--name SLUG] [--require-search] [--monitor] [--monitor-no-query]` | One remote HTTP/OAuth server over stdio. |
+| `mcptidy dashboard [--port N] [--no-browser]` | Localhost usage dashboard at `http://127.0.0.1:8787/` by default. |
 | `mcptidy auth status` / `mcptidy auth logout TARGET` | Inspect or clear keychain OAuth sessions. |
 
 Token counts use `tiktoken` `o200k_base`. If that encoding cannot be loaded, output labels a `chars/4` fallback.
@@ -131,7 +156,8 @@ Cursor and Claude Code can already defer tool definitions. The audit still repor
 
 - OAuth access and refresh tokens are stored in the OS keychain: macOS Keychain, Windows Credential Manager, or Linux Secret Service (`keyring` service `mcptidy`).
 - If no secure keyring backend is available, mcptidy fails closed. It does not write `tokens.json` or any other plaintext token file.
-- Wrap profiles and backups are written under `~/.mcptidy/` with user-only permissions on POSIX.
+- Wrap profiles, backups, and optional usage logs are written under `~/.mcptidy/` with user-only permissions on POSIX.
+- Usage monitoring is opt-in. Event files never store tokens, headers, argument values, or result bodies.
 - Static `Authorization: Bearer` headers in `mcp.json` are passed through to the upstream server.
 - Collapsing `tools/list` changes discovery, not authorization. Hidden tools remain callable by name through `call_tool` unless the server was started with `--require-search`, which rejects tools this session has not discovered via `search_tools`. Keep real access control on the upstream server.
 - Tool descriptions from third-party servers are untrusted model input.
@@ -158,6 +184,8 @@ mcp.run()
 Install the extra with `pip install 'mcptidy[fastmcp]'`. `enable_mcptidy` subclasses FastMCP's `BaseSearchTransform` and uses mcptidy's BM25 + fuzzy ranking and compact result lines. It composes with `fastmcp-apikey-oauth`: authentication stays on `FastMCP(auth=...)`, discovery stays on the transform. mcptidy does not import or depend on `fastmcp-apikey-oauth`.
 
 `enable_mcptidy(mcp, require_search=True)` applies the same search-first rule and appends it to the server instructions. Tools passed as `always_visible` stay callable without a search. The default is off.
+
+`enable_mcptidy(mcp, monitor=True)` records the same local usage events. `monitor_no_query=True` enables monitoring and omits search query text.
 
 ## Comparison
 

@@ -144,6 +144,42 @@ async def test_fastmcp_require_search_gates_call_tool():
         assert "profile:u1" in profile
 
 
+@pytest.mark.asyncio
+async def test_fastmcp_monitor_records_search_and_call(mcptidy_home):
+    mcp = FastMCP("billing")
+
+    @mcp.tool(annotations={"readOnlyHint": True})
+    def list_invoices(limit: int = 10) -> list[str]:
+        """List recent invoices."""
+        return ["inv_1"]
+
+    @mcp.tool(annotations={"destructiveHint": True, "readOnlyHint": False})
+    def delete_invoice(invoice_id: str) -> str:
+        """Delete an invoice by id."""
+        return f"deleted:{invoice_id}"
+
+    enable_mcptidy(mcp, monitor=True)
+    async with Client(mcp) as client:
+        await client.call_tool("search_tools", {"query": "delete invoice", "limit": 3})
+        called = await client.call_tool(
+            "call_tool",
+            {"tool_name": "delete_invoice", "arguments": {"invoice_id": "secret-inv"}},
+        )
+        assert "deleted:secret-inv" in _text(called)
+    from mcptidy.monitor import load_usage_events
+
+    events = load_usage_events()
+    blob = str(events)
+    assert "secret-inv" not in blob
+    calls = [event for event in events if event.get("type") == "call"]
+    assert calls
+    assert calls[-1]["tool"] == "delete_invoice"
+    assert calls[-1]["access"] == "write"
+    searches = [event for event in events if event.get("type") == "search"]
+    assert searches
+    assert searches[-1]["query"] == "delete invoice"
+
+
 def _text(result) -> str:
     parts = []
     for block in getattr(result, "content", None) or []:
