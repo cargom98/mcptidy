@@ -83,7 +83,7 @@ After `uvx mcptidy wrap` (servers under `--min-tools`, default 15, stay put):
     "tiny": { "command": "uvx", "args": ["some-small-server"] },
     "mcptidy": {
       "command": "uvx",
-      "args": ["mcptidy", "serve", "--profile", "default"]
+      "args": ["mcptidy", "serve", "--profile", "default", "--require-search", "--monitor"]
     }
   }
 }
@@ -100,21 +100,27 @@ The host sees two flat-argument tools:
 
 The MCP server `instructions` also name each wrapped server, its tool count, and whether it connected or is unavailable, so clients see the wrapped catalog as soon as they connect.
 
-`--require-search` is off by default. Turn it on and `call_tool` rejects any tool this session has not already seen from `search_tools`. An empty `search_tools()` still only lists server names. A keyword `query` and/or a `server` name returns matches and authorizes those tools. `serve` and `proxy` both accept the flag.
+Search-first mode is **on by default**. `call_tool` rejects any tool this session has not already seen from `search_tools`. An empty `search_tools()` still only lists server names. A keyword `query` and/or a `server` name returns matches and authorizes those tools. `serve`, `proxy`, and `wrap` all enable it unless you pass `--no-require-search`. `--require-search` remains accepted as an explicit enable.
 
 ```bash
-uvx mcptidy wrap --min-tools 1 --require-search
+uvx mcptidy wrap --min-tools 1
+uvx mcptidy serve --profile default --no-require-search
 ```
+
+Older wrapped configs whose `serve` args omit `--require-search` pick up the new default after upgrade. Opt out by adding `--no-require-search` to those args, or by wrapping again with `--no-require-search`.
 
 ## Usage monitoring
 
-Monitoring is off by default. Pass `--monitor` to `serve`, `proxy`, or `wrap`. `wrap --monitor` writes `--monitor` into the generated `mcptidy serve` args; `unwrap` still restores the original `mcp.json`. `--monitor-no-query` turns monitoring on and omits search query text from stored events.
+Monitoring is **on by default**. `serve`, `proxy`, and `wrap` record local usage unless you pass `--no-monitor`. `wrap` writes the effective flags into the generated `mcptidy serve` args; `unwrap` still restores the original `mcp.json`. `--monitor` remains accepted as an explicit enable. `--monitor-no-query` keeps monitoring on and omits search query text from stored events.
 
 ```bash
-uvx mcptidy wrap --min-tools 1 --monitor
+uvx mcptidy wrap --min-tools 1
 uvx mcptidy dashboard --no-browser
 # open http://127.0.0.1:8787/
+uvx mcptidy serve --profile default --no-monitor
 ```
+
+Older wrapped configs whose `serve` args omit `--monitor` also start recording after upgrade. Pass `--no-monitor` to keep monitoring off.
 
 When monitoring is on, mcptidy appends one JSON line per event under `~/.mcptidy/usage/` (`MCPTIDY_HOME` overrides the directory). Files use user-only permissions on POSIX. A live session snapshot is written beside those files so the dashboard can show which servers are connected.
 
@@ -141,10 +147,10 @@ Default ranking is BM25 with `snake_case` / `camelCase` splitting, fuzzy fallbac
 | Command | Purpose |
 | --- | --- |
 | `mcptidy audit [--config PATH] [--client cursor\|vscode\|claude\|kiro\|windsurf] [--json]` | Per-server tool counts, token estimates, wrap projection. One failed server does not abort the rest. |
-| `mcptidy wrap [--profile NAME] [--min-tools N] [--only s1,s2] [--exclude s1,s2] [--dry-run] [--require-search] [--monitor] [--monitor-no-query]` | Collapse selected servers behind one `mcptidy` entry. `--require-search` and `--monitor` are written into the generated `serve` args. |
+| `mcptidy wrap [--profile NAME] [--min-tools N] [--only s1,s2] [--exclude s1,s2] [--dry-run] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | Collapse selected servers behind one `mcptidy` entry. Search-first mode and monitoring are on by default and written into the generated `serve` args. |
 | `mcptidy unwrap [--profile NAME]` | Restore the original config. |
-| `mcptidy serve --profile NAME [--mode bm25\|hybrid] [--require-search] [--monitor] [--monitor-no-query]` | Stdio proxy used by the rewritten `mcp.json`. `--require-search` rejects undiscovered `call_tool` names. `--monitor` records local usage events. |
-| `mcptidy proxy URL [--client-id ID] [--redirect-port PORT] [--name SLUG] [--require-search] [--monitor] [--monitor-no-query]` | One remote HTTP/OAuth server over stdio. |
+| `mcptidy serve --profile NAME [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | Stdio proxy used by the rewritten `mcp.json`. Search-first mode rejects undiscovered `call_tool` names. Monitoring records local usage events. Both are on by default. |
+| `mcptidy proxy URL [--client-id ID] [--redirect-port PORT] [--name SLUG] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | One remote HTTP/OAuth server over stdio. Search-first mode and monitoring are on by default. |
 | `mcptidy dashboard [--port N] [--no-browser]` | Localhost usage dashboard at `http://127.0.0.1:8787/` by default. |
 | `mcptidy auth status` / `mcptidy auth logout TARGET` | Inspect or clear keychain OAuth sessions. |
 
@@ -156,10 +162,10 @@ Cursor and Claude Code can already defer tool definitions. The audit still repor
 
 - OAuth access and refresh tokens are stored in the OS keychain: macOS Keychain, Windows Credential Manager, or Linux Secret Service (`keyring` service `mcptidy`).
 - If no secure keyring backend is available, mcptidy fails closed. It does not write `tokens.json` or any other plaintext token file.
-- Wrap profiles, backups, and optional usage logs are written under `~/.mcptidy/` with user-only permissions on POSIX.
-- Usage monitoring is opt-in. Event files never store tokens, headers, argument values, or result bodies.
+- Wrap profiles, backups, and usage logs are written under `~/.mcptidy/` with user-only permissions on POSIX.
+- Usage monitoring is on by default. Event files never store tokens, headers, argument values, or result bodies. Pass `--no-monitor` to turn recording off.
 - Static `Authorization: Bearer` headers in `mcp.json` are passed through to the upstream server.
-- Collapsing `tools/list` changes discovery, not authorization. Hidden tools remain callable by name through `call_tool` unless the server was started with `--require-search`, which rejects tools this session has not discovered via `search_tools`. Keep real access control on the upstream server.
+- Collapsing `tools/list` changes discovery, not authorization. Search-first mode is on by default, so `call_tool` rejects tools this session has not discovered via `search_tools`. Pass `--no-require-search` to allow direct calls by name. Keep real access control on the upstream server.
 - Tool descriptions from third-party servers are untrusted model input.
 
 ## FastMCP helper
@@ -183,9 +189,9 @@ mcp.run()
 
 Install the extra with `pip install 'mcptidy[fastmcp]'`. `enable_mcptidy` subclasses FastMCP's `BaseSearchTransform` and uses mcptidy's BM25 + fuzzy ranking and compact result lines. It composes with `fastmcp-apikey-oauth`: authentication stays on `FastMCP(auth=...)`, discovery stays on the transform. mcptidy does not import or depend on `fastmcp-apikey-oauth`.
 
-`enable_mcptidy(mcp, require_search=True)` applies the same search-first rule and appends it to the server instructions. Tools passed as `always_visible` stay callable without a search. The default is off.
+`enable_mcptidy(mcp)` applies the same search-first rule by default and appends it to the server instructions. Tools passed as `always_visible` stay callable without a search. Pass `require_search=False` to opt out.
 
-`enable_mcptidy(mcp, monitor=True)` records the same local usage events. `monitor_no_query=True` enables monitoring and omits search query text.
+`enable_mcptidy(mcp)` also records the same local usage events by default. Pass `monitor=False` to opt out. `monitor_no_query=True` keeps monitoring on and omits search query text.
 
 ## Comparison
 

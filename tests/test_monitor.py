@@ -281,6 +281,7 @@ async def test_wrap_monitor_persists_and_unwraps(tmp_path, mcptidy_home, python_
         "serve",
         "--profile",
         "mon",
+        "--require-search",
         "--monitor",
         "--monitor-no-query",
     ]
@@ -324,4 +325,17 @@ def test_serve_and_proxy_pass_monitor(monkeypatch):
     assert main(["serve", "--profile", "default", "--monitor-no-query"]) == 0
     assert main(["proxy", "https://example.com/mcp", "--no-oauth", "--monitor"]) == 0
     assert main(["serve", "--profile", "default"]) == 0
-    assert seen == [(True, True), (True, False), (True, True), (False, True)]
+    assert main(["proxy", "https://example.com/mcp", "--no-oauth"]) == 0
+    assert main(["serve", "--profile", "default", "--no-monitor"]) == 0
+    assert main(["proxy", "https://example.com/mcp", "--no-oauth", "--no-monitor"]) == 0
+    assert main(["serve", "--profile", "default", "--no-monitor", "--monitor-no-query"]) == 0
+    assert seen == [
+        (True, True),
+        (True, False),
+        (True, True),
+        (True, True),
+        (True, True),
+        (False, True),
+        (False, True),
+        (True, False),
+    ]

@@ -1,4 +1,4 @@
-"""Opt-in local usage events. Recording never writes to stdout and never raises."""
+"""Local usage events. Recording never writes to stdout and never raises."""
 
 from __future__ import annotations
 

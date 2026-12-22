@@ -66,6 +66,12 @@ async def test_serve_exposes_two_tools_and_dispatches(tmp_path, mcptidy_home, py
         assert client.instructions
         assert "alpha" in client.instructions
         assert "beta" in client.instructions
+        assert "Search-first mode is required" in client.instructions
+        blocked = await client.call_tool(
+            "call_tool",
+            {"tool_name": "alpha/alpha_delete_invoice", "arguments": {"invoice_id": "inv_1"}},
+        )
+        assert "has not been discovered" in _result_text(blocked)
         catalog = await client.call_tool("search_tools", {})
         catalog_text = _result_text(catalog)
         assert "alpha" in catalog_text

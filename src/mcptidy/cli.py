@@ -22,6 +22,38 @@ def _add_config_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--client", choices=CLIENTS, help="Client whose default config path to use")
 
 
+def _add_search_monitor_flags(parser: argparse.ArgumentParser, *, wrap: bool = False) -> None:
+    require_help = (
+        "Write search-first mode into the generated mcptidy serve args (default: on). "
+        "Use --no-require-search to opt out"
+        if wrap
+        else "Reject call_tool until search_tools has returned that tool (default: on). "
+        "Use --no-require-search to opt out"
+    )
+    monitor_help = (
+        "Write --monitor into the generated mcptidy serve args (default: on). Use --no-monitor to opt out"
+        if wrap
+        else "Append local usage events under ~/.mcptidy/usage/ (default: on). Use --no-monitor to opt out"
+    )
+    parser.add_argument(
+        "--require-search",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help=require_help,
+    )
+    parser.add_argument(
+        "--monitor",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help=monitor_help,
+    )
+    parser.add_argument(
+        "--monitor-no-query",
+        action="store_true",
+        help="Keep monitoring on and omit search query text from stored events",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mcptidy",
@@ -42,21 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
     wrap.add_argument("--only", help="Comma-separated server names to wrap")
     wrap.add_argument("--exclude", help="Comma-separated server names to leave untouched")
     wrap.add_argument("--dry-run", action="store_true", help="Print the diff without writing files")
-    wrap.add_argument(
-        "--require-search",
-        action="store_true",
-        help="Write --require-search into the generated mcptidy serve args",
-    )
-    wrap.add_argument(
-        "--monitor",
-        action="store_true",
-        help="Write --monitor into the generated mcptidy serve args",
-    )
-    wrap.add_argument(
-        "--monitor-no-query",
-        action="store_true",
-        help="Enable monitoring and omit search query text from stored events",
-    )
+    _add_search_monitor_flags(wrap, wrap=True)
 
     unwrap = sub.add_parser("unwrap", help="Restore the original mcp.json from a saved profile")
     _add_config_flags(unwrap)
@@ -65,21 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve = sub.add_parser("serve", help="Run the stdio proxy for a wrapped profile")
     serve.add_argument("--profile", required=True, help="Profile written by wrap")
     serve.add_argument("--mode", choices=("bm25", "hybrid"), default="bm25")
-    serve.add_argument(
-        "--require-search",
-        action="store_true",
-        help="Reject call_tool until search_tools has returned that tool",
-    )
-    serve.add_argument(
-        "--monitor",
-        action="store_true",
-        help="Append local usage events under ~/.mcptidy/usage/",
-    )
-    serve.add_argument(
-        "--monitor-no-query",
-        action="store_true",
-        help="With --monitor, omit search query text from stored events",
-    )
+    _add_search_monitor_flags(serve)
 
     proxy = sub.add_parser("proxy", help="Proxy one remote HTTP/OAuth MCP server over stdio")
     proxy.add_argument("url", help="Remote MCP server URL")
@@ -88,21 +92,7 @@ def build_parser() -> argparse.ArgumentParser:
     proxy.add_argument("--name", dest="slug", help="Short name for this upstream")
     proxy.add_argument("--mode", choices=("bm25", "hybrid"), default="bm25")
     proxy.add_argument("--no-oauth", action="store_true", help="Skip OAuth and connect without browser login")
-    proxy.add_argument(
-        "--require-search",
-        action="store_true",
-        help="Reject call_tool until search_tools has returned that tool",
-    )
-    proxy.add_argument(
-        "--monitor",
-        action="store_true",
-        help="Append local usage events under ~/.mcptidy/usage/",
-    )
-    proxy.add_argument(
-        "--monitor-no-query",
-        action="store_true",
-        help="With --monitor, omit search query text from stored events",
-    )
+    _add_search_monitor_flags(proxy)
 
     dashboard = sub.add_parser("dashboard", help="Serve a localhost usage dashboard")
     dashboard.add_argument("--port", type=int, default=8787, help="Loopback port (default: 8787)")
@@ -226,7 +216,8 @@ async def _cmd_proxy(args: argparse.Namespace) -> int:
 def _monitor_from_args(args: argparse.Namespace, *, source: str, profile: str | None):
     from mcptidy.monitor import UsageMonitor
 
-    enabled = bool(getattr(args, "monitor", False) or getattr(args, "monitor_no_query", False))
+    # --monitor-no-query keeps monitoring on even if --no-monitor was also passed.
+    enabled = bool(getattr(args, "monitor", True) or getattr(args, "monitor_no_query", False))
     store_query = not bool(getattr(args, "monitor_no_query", False))
     return UsageMonitor(enabled=enabled, store_query=store_query, source=source, profile=profile)
 
