@@ -7,6 +7,7 @@ metrics. The headline numbers are the realistic catalogs (real73 + real98).
 
 Usage:
     python benchmarks/hit_rate/harness.py
+    python benchmarks/hit_rate/harness.py --mode bm25
     python benchmarks/hit_rate/harness.py --json
 """
 
@@ -177,7 +178,7 @@ async def evaluate(engine: SearchEngine | None = None) -> tuple[list[dict], dict
         by_catalog[query["catalog"]].append(query)
     rows: list[dict] = []
     for name, catalog_queries in by_catalog.items():
-        current = engine if engine is not None else SearchEngine(mode="bm25")
+        current = engine if engine is not None else SearchEngine()
         rows.extend(await run_engine(current, catalogs[name], catalog_queries))
     return rows, summarize(rows)
 
@@ -185,8 +186,10 @@ async def evaluate(engine: SearchEngine | None = None) -> tuple[list[dict], dict
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true", help="Write the summary as JSON")
+    parser.add_argument("--mode", choices=("bm25", "hybrid"), default="hybrid", help="Search mode (default: hybrid)")
     args = parser.parse_args()
-    _rows, summary = asyncio.run(evaluate())
+    engine = None if args.mode == "hybrid" else SearchEngine(mode="bm25")
+    _rows, summary = asyncio.run(evaluate(engine))
     if args.json:
         json.dump(summary, sys.stdout, indent=2)
         sys.stdout.write("\n")

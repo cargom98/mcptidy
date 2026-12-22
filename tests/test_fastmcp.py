@@ -231,6 +231,30 @@ async def test_fastmcp_monitor_no_query_omits_query_text(mcptidy_home):
     assert "private customer acme" not in str(events)
 
 
+def test_enable_mcptidy_defaults_to_hybrid_and_bm25_opt_out():
+    mcp = FastMCP("billing")
+
+    @mcp.tool
+    def delete_invoice(invoice_id: str) -> str:
+        """Delete an invoice by id."""
+        return f"deleted:{invoice_id}"
+
+    hybrid = enable_mcptidy(mcp, monitor=False)
+    assert hybrid._mode == "hybrid"
+    assert hybrid._engine.mode == "hybrid"
+
+    lexical = FastMCP("billing-bm25")
+
+    @lexical.tool
+    def list_invoices(limit: int = 10) -> list[str]:
+        """List recent invoices."""
+        return ["inv_1"]
+
+    transform = enable_mcptidy(lexical, mode="bm25", monitor=False)
+    assert transform._mode == "bm25"
+    assert transform._engine.mode == "bm25"
+
+
 def _text(result) -> str:
     parts = []
     for block in getattr(result, "content", None) or []:

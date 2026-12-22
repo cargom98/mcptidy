@@ -77,7 +77,7 @@ async def test_wrap_and_unwrap_roundtrip(tmp_path, mcptidy_home, python_cmd):
     assert "noisy" not in wrapped["mcpServers"]
     assert wrapped["mcpServers"]["mcptidy"] == {
         "command": "uvx",
-        "args": ["mcptidy", "serve", "--profile", "default", "--require-search", "--monitor"],
+        "args": ["mcptidy", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"],
     }
     profile = json.loads(profile_path("default").read_text(encoding="utf-8"))
     assert "noisy" in profile["wrapped_servers"]
@@ -168,6 +168,8 @@ def test_cli_wrap_defaults_write_search_and_monitor(tmp_path, mcptidy_home, pyth
         "serve",
         "--profile",
         "defaults",
+        "--mode",
+        "hybrid",
         "--require-search",
         "--monitor",
     ]
@@ -194,6 +196,8 @@ def test_cli_wrap_require_search_persists_and_unwraps(tmp_path, mcptidy_home, py
         "serve",
         "--profile",
         "strict",
+        "--mode",
+        "hybrid",
         "--require-search",
         "--monitor",
     ]
@@ -238,6 +242,8 @@ def test_cli_wrap_opt_out_flags_persist_and_unwrap(tmp_path, mcptidy_home, pytho
         "serve",
         "--profile",
         "open",
+        "--mode",
+        "hybrid",
         "--no-require-search",
         "--no-monitor",
     ]
@@ -249,3 +255,27 @@ def test_cli_wrap_opt_out_flags_persist_and_unwrap(tmp_path, mcptidy_home, pytho
     restored = json.loads(config.read_text(encoding="utf-8"))
     assert "mcptidy" not in restored["mcpServers"]
     assert restored["mcpServers"]["noisy"]["args"] == original["noisy"]["args"]
+
+
+def test_cli_wrap_bm25_opt_out_writes_mode(tmp_path, mcptidy_home, python_cmd, monkeypatch):
+    config = tmp_path / "mcp.json"
+    _write_config(config, {"noisy": _stdio_server(python_cmd, 4, "noisy")})
+    monkeypatch.setattr(
+        "mcptidy.wrap.count_tools_for_wrap",
+        lambda config: _async_counts({"noisy": 4}),
+    )
+    code = main(["wrap", "--config", str(config), "--min-tools", "1", "--mode", "bm25", "--profile", "lexical"])
+    assert code == 0
+    wrapped = json.loads(config.read_text(encoding="utf-8"))
+    assert wrapped["mcpServers"]["mcptidy"]["args"] == [
+        "mcptidy",
+        "serve",
+        "--profile",
+        "lexical",
+        "--mode",
+        "bm25",
+        "--require-search",
+        "--monitor",
+    ]
+    profile = json.loads(profile_path("lexical").read_text(encoding="utf-8"))
+    assert profile["mode"] == "bm25"

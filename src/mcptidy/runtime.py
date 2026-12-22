@@ -35,7 +35,7 @@ def _load_embedder(mode: str):
 
         return default_embedder()
     except Exception as exc:
-        log.warning("hybrid mode requested but embeddings extra is unavailable (%s); using bm25", exc)
+        log.warning("hybrid search unavailable (%s); falling back to BM25", exc)
         return None
 
 
@@ -44,7 +44,7 @@ class ProxyRuntime:
         self,
         servers: dict[str, ServerSpec],
         *,
-        mode: str = "bm25",
+        mode: str = "hybrid",
         oauth: bool = True,
         client_id: str | None = None,
         redirect_port: int | None = None,
@@ -54,7 +54,7 @@ class ProxyRuntime:
         monitor: UsageMonitor | None = None,
     ) -> None:
         self.servers = servers
-        self.mode = mode if mode in {"bm25", "hybrid"} else "bm25"
+        self.mode = mode if mode in {"bm25", "hybrid"} else "hybrid"
         self.oauth = oauth
         self.client_id = client_id
         self.redirect_port = redirect_port
@@ -62,7 +62,10 @@ class ProxyRuntime:
         self.target_name = target_name
         self.require_search = require_search
         self.monitor = monitor if monitor is not None else DISABLED_MONITOR
-        self.engine = SearchEngine(mode=self.mode, embedder=_load_embedder(self.mode))
+        embedder = _load_embedder(self.mode)
+        if self.mode == "hybrid" and embedder is None:
+            self.mode = "bm25"
+        self.engine = SearchEngine(mode=self.mode, embedder=embedder)
         self.tools: dict[str, IndexedTool] = {}
         self._clients: dict[str, Any] = {}
         self._stack = AsyncExitStack()

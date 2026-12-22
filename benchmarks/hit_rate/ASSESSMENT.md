@@ -18,9 +18,10 @@ Each query type has only 14 to 18 realistic queries. A one-query change is
 about 6–7 percentage points, so single-query swings are likely noise. Two or
 more queries is a more reliable signal.
 
-Default search mode stays **BM25**. Hybrid with the built-in hashing embedder
-was slightly worse than BM25 on this set in the original v0.2.0 measurement
-(54.1% / 84.7%), and this change does not add a semantic embedder.
+The ranking changes below were measured on BM25. Hybrid with the built-in
+hashing embedder remains a reference only; it is still worse than BM25 on this
+set. Default search mode is hybrid with the bundled potion-base-4M model; see
+the hybrid section at the end of this file.
 
 ## What shipped
 
@@ -129,8 +130,55 @@ queries into the top 5 that the baseline missed, including `dlete file`,
 
 ## Recommendation
 
-Ship the combined change. On the realistic catalogs it lifts top-1 from 55.1%
-to 74.5% and top-5 from 82.7% to 90.8%, with MRR@10 from 0.665 to 0.814. Each
-piece helps on its own. The remaining misses are mostly paraphrases and
-synonyms that BM25 still cannot see, which is outside this change's scope.
-Keep the default mode at BM25.
+Ship the combined BM25 ranking change. On the realistic catalogs it lifts top-1
+from 55.1% to 74.5% and top-5 from 82.7% to 90.8%, with MRR@10 from 0.665 to
+0.814. Each piece helps on its own. The remaining misses are mostly paraphrases
+and synonyms that BM25 still cannot see.
+
+## Hybrid with bundled potion-base-4M
+
+Measured on the same 98 realistic queries after bundling
+`minishlab/potion-base-4M` revision `9b3cff412d30be9ae8603fe10224c224f3401869`.
+Hybrid fuses the PR #8 BM25 ranking with the embedder via reciprocal rank
+fusion. One query is about 1.0 percentage point.
+
+| System | Top-1 | Top-5 | Top-10 | MRR@10 |
+| --- | ---: | ---: | ---: | ---: |
+| BM25 (PR #8 ranking) | 74.5% (73) | 90.8% (89) | 95.9% (94) | 0.814 |
+| **hybrid + potion-base-4M** | **75.5% (74)** | **95.9% (94)** | **99.0% (97)** | **0.831** |
+| hybrid + hashing (reference) | 57.1% (56) | 82.7% (81) | 93.9% (92) | 0.687 |
+
+The bundled model reproduces the earlier hybrid + potion-4M measurement of
+75.5% / 95.9% top-1 / top-5, with top-10 99.0%.
+
+Per query type, realistic catalogs (top-1 / top-5 / MRR@10):
+
+| System | exact_name (n=18) | paraphrase (n=18) | synonym_outside_map (n=15) | typo (n=15) | description_match (n=18) | ambiguous (n=14) |
+| --- | --- | --- | --- | --- | --- | --- |
+| BM25 | 94/100/0.96 | 67/89/0.74 | 47/73/0.61 | 87/93/0.90 | 67/89/0.76 | 86/100/0.92 |
+| hybrid + potion-4M | 94/94/0.95 | 72/94/0.79 | 47/93/0.63 | 80/100/0.86 | 61/94/0.76 | 100/100/1.00 |
+| hybrid + hashing | 78/94/0.85 | 33/72/0.51 | 33/67/0.47 | 67/87/0.77 | 50/78/0.63 | 86/100/0.92 |
+
+Hybrid gains 5 queries at top-5 versus BM25 (89 → 94) and 3 queries at top-10
+(94 → 97). Top-1 moves by one query (73 → 74), which is within noise.
+
+Regressions against BM25:
+
+- `git log` (exact_name): rank 1 → 7. This is the only top-5 loss. Hybrid still
+  returns other git tools first (`git_status`, `git_reset`, `git_commit`).
+- Top-1 losses that stay inside top-5: `show me all the pull requests in a repo`
+  (1 → 4), `stage these files for commit` (1 → 2), `comit changes` (1 → 5),
+  `wirte file` (1 → 2), `bring my PR branch up to date with the base branch`
+  (1 → 2).
+
+Top-5 gains include `retrieve details about a stored entity`, `check out a
+different branch`, `raise a bug report in the repository`, `combine my feature
+branch into main locally`, `chekcout branch`, and `where is this repo hosted
+remotely`.
+
+Hashing hybrid is worse than BM25 on every headline metric and is not the
+default embedder.
+
+Recommendation: make hybrid with the bundled potion-base-4M model the default.
+Keep `--mode bm25` as the opt-out. The top-5 and top-10 gains are larger than
+one-query noise; the top-1 change is not.

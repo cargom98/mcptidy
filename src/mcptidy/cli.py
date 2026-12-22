@@ -74,6 +74,12 @@ def build_parser() -> argparse.ArgumentParser:
     wrap.add_argument("--only", help="Comma-separated server names to wrap")
     wrap.add_argument("--exclude", help="Comma-separated server names to leave untouched")
     wrap.add_argument("--dry-run", action="store_true", help="Print the diff without writing files")
+    wrap.add_argument(
+        "--mode",
+        choices=("bm25", "hybrid"),
+        default="hybrid",
+        help="Search mode written into the generated mcptidy serve args (default: hybrid). Use --mode bm25 to opt out",
+    )
     _add_search_monitor_flags(wrap, wrap=True)
 
     unwrap = sub.add_parser("unwrap", help="Restore the original mcp.json from a saved profile")
@@ -82,7 +88,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     serve = sub.add_parser("serve", help="Run the stdio proxy for a wrapped profile")
     serve.add_argument("--profile", required=True, help="Profile written by wrap")
-    serve.add_argument("--mode", choices=("bm25", "hybrid"), default="bm25")
+    serve.add_argument(
+        "--mode",
+        choices=("bm25", "hybrid"),
+        default="hybrid",
+        help="Ranking mode (default: hybrid). Use --mode bm25 to opt out",
+    )
     _add_search_monitor_flags(serve)
 
     proxy = sub.add_parser("proxy", help="Proxy one remote HTTP/OAuth MCP server over stdio")
@@ -90,7 +101,12 @@ def build_parser() -> argparse.ArgumentParser:
     proxy.add_argument("--client-id", help="Pre-registered OAuth client id")
     proxy.add_argument("--redirect-port", type=int, help="Loopback port for the OAuth redirect")
     proxy.add_argument("--name", dest="slug", help="Short name for this upstream")
-    proxy.add_argument("--mode", choices=("bm25", "hybrid"), default="bm25")
+    proxy.add_argument(
+        "--mode",
+        choices=("bm25", "hybrid"),
+        default="hybrid",
+        help="Ranking mode (default: hybrid). Use --mode bm25 to opt out",
+    )
     proxy.add_argument("--no-oauth", action="store_true", help="Skip OAuth and connect without browser login")
     _add_search_monitor_flags(proxy)
 
@@ -157,6 +173,7 @@ async def _cmd_wrap(args: argparse.Namespace) -> int:
         require_search=args.require_search,
         monitor=args.monitor,
         monitor_no_query=args.monitor_no_query,
+        mode=args.mode,
     )
     if args.dry_run:
         sys.stdout.write(result["diff"] or "(no diff)\n")

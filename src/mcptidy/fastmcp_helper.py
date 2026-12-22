@@ -107,7 +107,7 @@ def _build_transform_class():
     BaseSearchTransform, Tool, Context = _require_fastmcp()
 
     class McptidySearchTransformImpl(BaseSearchTransform):
-        """BM25 + fuzzy (+ optional hybrid) search with compact result lines."""
+        """Hybrid potion-base-4M + BM25 search with compact result lines."""
 
         def __init__(
             self,
@@ -116,7 +116,7 @@ def _build_transform_class():
             always_visible: list[str] | None = None,
             search_tool_name: str = "search_tools",
             call_tool_name: str = "call_tool",
-            mode: str = "bm25",
+            mode: str = "hybrid",
             embedder: Any = None,
             synonyms: dict[str, list[str]] | None = None,
             require_search: bool = True,
@@ -130,8 +130,8 @@ def _build_transform_class():
                 call_tool_name=call_tool_name,
                 search_result_serializer=_compact_results,
             )
-            self._mode = mode
-            self._engine = SearchEngine(synonyms=synonyms, embedder=embedder, mode=mode)
+            self._mode = mode if mode in {"bm25", "hybrid"} else "hybrid"
+            self._engine = SearchEngine(synonyms=synonyms, embedder=embedder, mode=self._mode)
             self._by_name: dict[str, Any] = {}
             self._require_search = require_search
             self._discovered: set[str] = set()
@@ -290,6 +290,10 @@ def enable_mcptidy(mcp: Any, **options: Any) -> Any:
     ``monitor`` defaults to on and appends local usage events under
     ``~/.mcptidy/usage/``. Pass ``monitor=False`` to opt out.
     ``monitor_no_query=True`` keeps monitoring on and omits search query text.
+
+    Search defaults to hybrid ranking with the bundled potion-base-4M model.
+    Pass ``mode="bm25"`` to opt out. If the model or runtime is unavailable,
+    search falls back to BM25.
     """
 
     require_search = bool(options.get("require_search", True))

@@ -10,12 +10,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Added
 
 - Hit-rate benchmark for `search_tools` under `benchmarks/hit_rate/`, with realistic catalogs built from public MCP `tools/list` dumps, 138 labeled queries, and a harness that reports top-1 / top-5 / top-10 / MRR@10. The headline metric is the 98 realistic queries.
+- Bundled `minishlab/potion-base-4M` static embedding model (Hugging Face revision `9b3cff412d30be9ae8603fe10224c224f3401869`) for hybrid search. The package includes `config.json`, `tokenizer.json`, `model.safetensors`, the model MIT license notice, and a `REVISION` pin. Hybrid loads those files from the installed package and never downloads from Hugging Face or the network at runtime.
 
 ### Changed
 
 - Default BM25 ranking now blends a name-token typo score into every query, instead of using fuzzy matching only when BM25 returns fewer than `limit` hits.
 - The synonym map expands seed values as well as keys, and includes common words such as `folder`/`directory`, `picture`/`screenshot`, and `webpage`/`url`. Reverse edges onto `search`, `read`, and `index` are omitted so unrelated tools do not match.
-- Tool name and title matches receive a modest extra BM25 boost (weight 0.5). Default search mode remains BM25.
+- Tool name and title matches receive a modest extra BM25 boost (weight 0.5).
+- **Behavior change:** default search mode is now **hybrid**. `SearchEngine`, `serve`, `proxy`, `wrap`, and `enable_mcptidy()` fuse BM25 with the bundled potion-base-4M embedder via Reciprocal Rank Fusion. Opt out with `--mode bm25` on `serve`, `proxy`, and `wrap`, or `mode="bm25"` on `enable_mcptidy()`. New wraps write `--mode hybrid` (or `--mode bm25`) into the generated `mcp.json` `serve` args. Older wraps that omit `--mode` pick up hybrid after upgrade.
+- Hybrid is part of the base install: `model2vec` is a required dependency, and the model ships in the wheel and sdist. Users who pass `--mode bm25` still install those files. `mcptidy[embeddings]` remains as an alias for the same runtime.
+- If the bundled model or `model2vec` runtime is missing, hybrid falls back to BM25 with a warning. Search does not crash and does not download a replacement model.
 
 ## [0.2.0] - 2026-12-22
 

@@ -281,6 +281,8 @@ async def test_wrap_monitor_persists_and_unwraps(tmp_path, mcptidy_home, python_
         "serve",
         "--profile",
         "mon",
+        "--mode",
+        "hybrid",
         "--require-search",
         "--monitor",
         "--monitor-no-query",
