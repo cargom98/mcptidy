@@ -138,7 +138,7 @@ Privacy: monitoring never records tokens, headers, argument values, or result bo
 
 `--min-tools 1` routes every server through mcptidy. Pair that with a client rule telling the model to call `search_tools` before `call_tool` and to copy the tool name and signature from the search result. `unwrap` restores the original config.
 
-Default ranking is BM25 with `snake_case` / `camelCase` splitting, fuzzy fallback for typos, and a small synonym map. `--mode hybrid` fuses BM25 with an embedder via Reciprocal Rank Fusion. If embeddings are unavailable, search falls back to BM25.
+Default ranking is BM25 with `snake_case` / `camelCase` splitting, a modest boost for tool-name matches, typo matching blended into every query, and a bidirectional synonym map. `--mode hybrid` fuses BM25 with an embedder via Reciprocal Rank Fusion. If embeddings are unavailable, search falls back to BM25.
 
 `serve` and `proxy` write logs to stderr only. stdout is MCP JSON-RPC.
 
@@ -220,6 +220,14 @@ The script starts realistic mock MCP servers, counts exact `tools/list` tokens w
 | 102 | 9872 | 185 | 9687 (98.1%) |
 
 Those catalogs are the generated 60- and 100-tool servers plus two extra lookup tools on each mock. Re-run the script before citing numbers in another environment.
+
+Search ranking hit-rate:
+
+```bash
+python benchmarks/hit_rate/harness.py
+```
+
+The headline metric is the realistic catalogs (98 labeled queries). See `benchmarks/hit_rate/README.md`.
 
 ## Development
 

@@ -1,0 +1,1306 @@
+[
+ {
+  "catalog": "real73",
+  "query": "read_text_file",
+  "type": "exact_name",
+  "expected": [
+   "filesystem/read_text_file"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "git_status",
+  "type": "exact_name",
+  "expected": [
+   "git/git_status"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "create pull request",
+  "type": "exact_name",
+  "expected": [
+   "github/create_pull_request"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "list directory",
+  "type": "exact_name",
+  "expected": [
+   "filesystem/list_directory",
+   "filesystem/list_directory_with_sizes"
+  ],
+  "note": "with_sizes is also a directory listing"
+ },
+ {
+  "catalog": "real73",
+  "query": "search nodes",
+  "type": "exact_name",
+  "expected": [
+   "memory/search_nodes"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "get current time",
+  "type": "exact_name",
+  "expected": [
+   "time/get_current_time"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "move file",
+  "type": "exact_name",
+  "expected": [
+   "filesystem/move_file"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "git log",
+  "type": "exact_name",
+  "expected": [
+   "git/git_log"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "delete_entities",
+  "type": "exact_name",
+  "expected": [
+   "memory/delete_entities"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "fork repository",
+  "type": "exact_name",
+  "expected": [
+   "github/fork_repository"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "directory tree",
+  "type": "exact_name",
+  "expected": [
+   "filesystem/directory_tree"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "convert time",
+  "type": "exact_name",
+  "expected": [
+   "time/convert_time"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "remove a file from disk",
+  "type": "paraphrase",
+  "expected": [
+   "filesystem/delete_file"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "show me all the pull requests in a repo",
+  "type": "paraphrase",
+  "expected": [
+   "github/list_pull_requests"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "make a new folder",
+  "type": "paraphrase",
+  "expected": [
+   "filesystem/create_directory"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "rename a file",
+  "type": "paraphrase",
+  "expected": [
+   "filesystem/move_file"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "what files did I change but not stage yet",
+  "type": "paraphrase",
+  "expected": [
+   "git/git_diff_unstaged",
+   "git/git_diff_summary"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "retrieve details about a stored entity",
+  "type": "paraphrase",
+  "expected": [
+   "memory/search_nodes",
+   "memory/open_nodes"
+  ],
+  "note": "no CRM server; knowledge graph is the only store of entities"
+ },
+ {
+  "catalog": "real73",
+  "query": "show recent commits",
+  "type": "paraphrase",
+  "expected": [
+   "git/git_log",
+   "github/list_commits"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "add a note to an existing issue",
+  "type": "paraphrase",
+  "expected": [
+   "github/add_issue_comment"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "grab the contents of a webpage",
+  "type": "paraphrase",
+  "expected": [
+   "fetch/fetch"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "stage these files for commit",
+  "type": "paraphrase",
+  "expected": [
+   "git/git_add"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "see what is inside a file",
+  "type": "paraphrase",
+  "expected": [
+   "filesystem/read_text_file",
+   "filesystem/read_file",
+   "filesystem/read_multiple_files"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "close an issue as completed",
+  "type": "paraphrase",
+  "expected": [
+   "github/update_issue"
+  ],
+  "note": "state is a parameter of update_issue"
+ },
+ {
+  "catalog": "real73",
+  "query": "erase an empty directory",
+  "type": "synonym_outside_map",
+  "expected": [
+   "filesystem/delete_directory"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "duplicate a file to another folder",
+  "type": "synonym_outside_map",
+  "expected": [
+   "filesystem/copy_file"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "discard my uncommitted changes by unstaging everything",
+  "type": "synonym_outside_map",
+  "expected": [
+   "git/git_reset"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "obtain metadata like size and modified date for a path",
+  "type": "synonym_outside_map",
+  "expected": [
+   "filesystem/get_file_info"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "approve a pull request",
+  "type": "synonym_outside_map",
+  "expected": [
+   "github/create_pull_request_review"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "check out a different branch",
+  "type": "synonym_outside_map",
+  "expected": [
+   "git/git_checkout"
+  ],
+  "note": "'check out' is not a synonym of 'switch'"
+ },
+ {
+  "catalog": "real73",
+  "query": "display the entire knowledge graph",
+  "type": "synonym_outside_map",
+  "expected": [
+   "memory/read_graph"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "remember a new fact about a person",
+  "type": "synonym_outside_map",
+  "expected": [
+   "memory/add_observations",
+   "memory/create_entities"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "raise a bug report in the repository",
+  "type": "synonym_outside_map",
+  "expected": [
+   "github/create_issue"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "combine my feature branch into main locally",
+  "type": "synonym_outside_map",
+  "expected": [
+   "git/git_merge"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "dlete file",
+  "type": "typo",
+  "expected": [
+   "filesystem/delete_file"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "comit changes",
+  "type": "typo",
+  "expected": [
+   "git/git_commit"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "creat isue",
+  "type": "typo",
+  "expected": [
+   "github/create_issue"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "serach repositories",
+  "type": "typo",
+  "expected": [
+   "github/search_repositories"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "direcotry tree",
+  "type": "typo",
+  "expected": [
+   "filesystem/directory_tree"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "lst commits",
+  "type": "typo",
+  "expected": [
+   "github/list_commits",
+   "git/git_log"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "raed text file",
+  "type": "typo",
+  "expected": [
+   "filesystem/read_text_file",
+   "filesystem/read_file"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "chekcout branch",
+  "type": "typo",
+  "expected": [
+   "git/git_checkout"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "conver timezone",
+  "type": "typo",
+  "expected": [
+   "time/convert_time"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "wirte file",
+  "type": "typo",
+  "expected": [
+   "filesystem/write_file"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "which folders am I allowed to access",
+  "type": "description_match",
+  "expected": [
+   "filesystem/list_allowed_directories"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "find files by glob pattern",
+  "type": "description_match",
+  "expected": [
+   "filesystem/search_files"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "largest files in a folder",
+  "type": "description_match",
+  "expected": [
+   "filesystem/list_directory_with_sizes"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "read an image as base64",
+  "type": "description_match",
+  "expected": [
+   "filesystem/read_media_file"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "did the CI checks pass on this PR",
+  "type": "description_match",
+  "expected": [
+   "github/get_pull_request_status"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "bring my PR branch up to date with the base branch",
+  "type": "description_match",
+  "expected": [
+   "github/update_pull_request_branch"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "files changed in a pull request",
+  "type": "description_match",
+  "expected": [
+   "github/get_pull_request_files"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "where is this repo hosted remotely",
+  "type": "description_match",
+  "expected": [
+   "git/git_remote"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "what time was it 3 hours ago",
+  "type": "description_match",
+  "expected": [
+   "time/get_time_ago"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "append text to the end of a file",
+  "type": "description_match",
+  "expected": [
+   "filesystem/append_file"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "count of added and deleted lines per file",
+  "type": "description_match",
+  "expected": [
+   "git/git_diff_summary"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "copy a repo to my account",
+  "type": "description_match",
+  "expected": [
+   "github/fork_repository"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "create a branch",
+  "type": "ambiguous",
+  "expected": [
+   "github/create_branch",
+   "git/git_create_branch"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "show me the diff",
+  "type": "ambiguous",
+  "expected": [
+   "git/git_diff",
+   "git/git_diff_staged",
+   "git/git_diff_unstaged",
+   "git/git_diff_summary"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "read a file",
+  "type": "ambiguous",
+  "expected": [
+   "filesystem/read_file",
+   "filesystem/read_text_file",
+   "filesystem/read_multiple_files",
+   "filesystem/read_media_file",
+   "github/get_file_contents"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "find issues",
+  "type": "ambiguous",
+  "expected": [
+   "github/search_issues",
+   "github/list_issues"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "delete something from memory",
+  "type": "ambiguous",
+  "expected": [
+   "memory/delete_entities",
+   "memory/delete_observations",
+   "memory/delete_relations"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "commit",
+  "type": "ambiguous",
+  "expected": [
+   "git/git_commit",
+   "git/git_log",
+   "github/list_commits"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "list branches",
+  "type": "ambiguous",
+  "expected": [
+   "git/git_branch"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "merge",
+  "type": "ambiguous",
+  "expected": [
+   "github/merge_pull_request",
+   "git/git_merge"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "search code",
+  "type": "ambiguous",
+  "expected": [
+   "github/search_code",
+   "filesystem/search_files"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real73",
+  "query": "update a file",
+  "type": "ambiguous",
+  "expected": [
+   "filesystem/edit_file",
+   "filesystem/write_file",
+   "github/create_or_update_file"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "browser_click",
+  "type": "exact_name",
+  "expected": [
+   "playwright/browser_click"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "take screenshot",
+  "type": "exact_name",
+  "expected": [
+   "playwright/browser_take_screenshot"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "navigate back",
+  "type": "exact_name",
+  "expected": [
+   "playwright/browser_navigate_back"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "fill form",
+  "type": "exact_name",
+  "expected": [
+   "playwright/browser_fill_form"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "list tabs",
+  "type": "exact_name",
+  "expected": [
+   "playwright/browser_tabs"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "hover",
+  "type": "exact_name",
+  "expected": [
+   "playwright/browser_hover"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "go to a url in the browser",
+  "type": "paraphrase",
+  "expected": [
+   "playwright/browser_navigate"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "press enter",
+  "type": "paraphrase",
+  "expected": [
+   "playwright/browser_press_key"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "choose an item from a dropdown",
+  "type": "paraphrase",
+  "expected": [
+   "playwright/browser_select_option"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "enter text into a text box",
+  "type": "paraphrase",
+  "expected": [
+   "playwright/browser_type",
+   "playwright/browser_fill_form"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "accept the popup alert",
+  "type": "paraphrase",
+  "expected": [
+   "playwright/browser_handle_dialog"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "show me the errors printed by the page",
+  "type": "paraphrase",
+  "expected": [
+   "playwright/browser_console_messages"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "shut down the browser",
+  "type": "synonym_outside_map",
+  "expected": [
+   "playwright/browser_close"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "capture a picture of the page",
+  "type": "synonym_outside_map",
+  "expected": [
+   "playwright/browser_take_screenshot"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "locate text on the current web page",
+  "type": "synonym_outside_map",
+  "expected": [
+   "playwright/browser_find"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "switch the site to dark mode",
+  "type": "synonym_outside_map",
+  "expected": [
+   "playwright/browser_emulate_media"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "inspect the network traffic of the page",
+  "type": "synonym_outside_map",
+  "expected": [
+   "playwright/browser_network_requests",
+   "playwright/browser_network_request"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "screeshot",
+  "type": "typo",
+  "expected": [
+   "playwright/browser_take_screenshot"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "naviagte to url",
+  "type": "typo",
+  "expected": [
+   "playwright/browser_navigate"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "clik button",
+  "type": "typo",
+  "expected": [
+   "playwright/browser_click"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "brower tabs",
+  "type": "typo",
+  "expected": [
+   "playwright/browser_tabs"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "snapshop",
+  "type": "typo",
+  "expected": [
+   "playwright/browser_snapshot"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "page structure for automation without vision",
+  "type": "description_match",
+  "expected": [
+   "playwright/browser_snapshot"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "run javascript on the page",
+  "type": "description_match",
+  "expected": [
+   "playwright/browser_evaluate"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "attach a document to an upload field",
+  "type": "description_match",
+  "expected": [
+   "playwright/browser_file_upload"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "resize the window",
+  "type": "description_match",
+  "expected": [
+   "playwright/browser_resize"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "headers and body of a single request",
+  "type": "description_match",
+  "expected": [
+   "playwright/browser_network_request"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "wait for text to appear",
+  "type": "description_match",
+  "expected": [
+   "playwright/browser_wait_for"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "open a file",
+  "type": "ambiguous",
+  "expected": [
+   "filesystem/read_file",
+   "filesystem/read_text_file",
+   "filesystem/read_multiple_files",
+   "filesystem/read_media_file",
+   "github/get_file_contents"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "drag and drop",
+  "type": "ambiguous",
+  "expected": [
+   "playwright/browser_drag",
+   "playwright/browser_drop"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "snapshot",
+  "type": "ambiguous",
+  "expected": [
+   "playwright/browser_snapshot",
+   "playwright/browser_take_screenshot"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "real98",
+  "query": "go back",
+  "type": "ambiguous",
+  "expected": [
+   "playwright/browser_navigate_back"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "n60_delete_invoice",
+  "type": "exact_name",
+  "expected": [
+   "n60/n60_delete_invoice"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "delete invoice",
+  "type": "exact_name",
+  "expected": [
+   "n60/n60_delete_invoice"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "getUserProfile",
+  "type": "exact_name",
+  "expected": [
+   "n60/n60_getUserProfile"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "user profile",
+  "type": "exact_name",
+  "expected": [
+   "n60/n60_getUserProfile"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "remove an invoice",
+  "type": "paraphrase",
+  "expected": [
+   "n60/n60_delete_invoice"
+  ],
+  "note": "remove->delete is in the built-in synonym map"
+ },
+ {
+  "catalog": "mock62",
+  "query": "look up a contact in the CRM",
+  "type": "paraphrase",
+  "expected": {
+   "family": "crm_contact"
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "show me the support tickets",
+  "type": "paraphrase",
+  "expected": {
+   "family": "tickets_ticket"
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "search the application logs",
+  "type": "paraphrase",
+  "expected": {
+   "family": "logs_query"
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "destroy an invoice",
+  "type": "synonym_outside_map",
+  "expected": [
+   "n60/n60_delete_invoice"
+  ],
+  "note": "destroy is a synonym value of delete, but synonyms only expand query tokens that are keys; 'destroy' itself is not a key"
+ },
+ {
+  "catalog": "mock62",
+  "query": "void a customer invoice",
+  "type": "synonym_outside_map",
+  "expected": {
+   "family": "billing_invoice"
+  },
+  "note": "'void' appears in the billing family description"
+ },
+ {
+  "catalog": "mock62",
+  "query": "find indexed documents",
+  "type": "synonym_outside_map",
+  "expected": {
+   "family": "search_document"
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "dlete invoice",
+  "type": "typo",
+  "expected": [
+   "n60/n60_delete_invoice"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "getUserProfle",
+  "type": "typo",
+  "expected": [
+   "n60/n60_getUserProfile"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "tikets",
+  "type": "typo",
+  "expected": {
+   "family": "tickets_ticket"
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "contacs crm",
+  "type": "typo",
+  "expected": {
+   "family": "crm_contact"
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "compact profile for camelCase lookup",
+  "type": "description_match",
+  "expected": [
+   "n60/n60_getUserProfile"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "comment on a support ticket",
+  "type": "description_match",
+  "expected": {
+   "family": "tickets_ticket"
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "invoice by id",
+  "type": "description_match",
+  "expected": [
+   "n60/n60_delete_invoice"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "invoice",
+  "type": "ambiguous",
+  "expected": {
+   "any_of": [
+    {
+     "family": "billing_invoice"
+    },
+    [
+     "n60/n60_delete_invoice"
+    ]
+   ]
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock62",
+  "query": "create",
+  "type": "ambiguous",
+  "expected": {
+   "any_of": [
+    {
+     "family": "billing_invoice"
+    },
+    {
+     "family": "tickets_ticket"
+    }
+   ]
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "n100_delete_invoice",
+  "type": "exact_name",
+  "expected": [
+   "n100/n100_delete_invoice"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "delete invoice",
+  "type": "exact_name",
+  "expected": [
+   "n100/n100_delete_invoice"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "getUserProfile",
+  "type": "exact_name",
+  "expected": [
+   "n100/n100_getUserProfile"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "user profile",
+  "type": "exact_name",
+  "expected": [
+   "n100/n100_getUserProfile"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "remove an invoice",
+  "type": "paraphrase",
+  "expected": [
+   "n100/n100_delete_invoice"
+  ],
+  "note": "remove->delete is in the built-in synonym map"
+ },
+ {
+  "catalog": "mock102",
+  "query": "look up a contact in the CRM",
+  "type": "paraphrase",
+  "expected": {
+   "family": "crm_contact"
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "show me the support tickets",
+  "type": "paraphrase",
+  "expected": {
+   "family": "tickets_ticket"
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "search the application logs",
+  "type": "paraphrase",
+  "expected": {
+   "family": "logs_query"
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "destroy an invoice",
+  "type": "synonym_outside_map",
+  "expected": [
+   "n100/n100_delete_invoice"
+  ],
+  "note": "destroy is a synonym value of delete, but synonyms only expand query tokens that are keys; 'destroy' itself is not a key"
+ },
+ {
+  "catalog": "mock102",
+  "query": "void a customer invoice",
+  "type": "synonym_outside_map",
+  "expected": {
+   "family": "billing_invoice"
+  },
+  "note": "'void' appears in the billing family description"
+ },
+ {
+  "catalog": "mock102",
+  "query": "find indexed documents",
+  "type": "synonym_outside_map",
+  "expected": {
+   "family": "search_document"
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "dlete invoice",
+  "type": "typo",
+  "expected": [
+   "n100/n100_delete_invoice"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "getUserProfle",
+  "type": "typo",
+  "expected": [
+   "n100/n100_getUserProfile"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "tikets",
+  "type": "typo",
+  "expected": {
+   "family": "tickets_ticket"
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "contacs crm",
+  "type": "typo",
+  "expected": {
+   "family": "crm_contact"
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "compact profile for camelCase lookup",
+  "type": "description_match",
+  "expected": [
+   "n100/n100_getUserProfile"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "comment on a support ticket",
+  "type": "description_match",
+  "expected": {
+   "family": "tickets_ticket"
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "invoice by id",
+  "type": "description_match",
+  "expected": [
+   "n100/n100_delete_invoice"
+  ],
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "invoice",
+  "type": "ambiguous",
+  "expected": {
+   "any_of": [
+    {
+     "family": "billing_invoice"
+    },
+    [
+     "n100/n100_delete_invoice"
+    ]
+   ]
+  },
+  "note": ""
+ },
+ {
+  "catalog": "mock102",
+  "query": "create",
+  "type": "ambiguous",
+  "expected": {
+   "any_of": [
+    {
+     "family": "billing_invoice"
+    },
+    {
+     "family": "tickets_ticket"
+    }
+   ]
+  },
+  "note": ""
+ }
+]
