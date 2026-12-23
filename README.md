@@ -87,6 +87,8 @@ uvx mcptidy auth status
 uvx mcptidy auth logout mcp-example-com
 ```
 
+Remote MCP URLs must use `https://`. Plain `http://` is accepted only for loopback hosts such as `127.0.0.1`, `localhost`, and `::1`. `file:`, `ftp:`, and other schemes are rejected.
+
 On first OAuth run, `proxy` opens the system browser (authorization code + PKCE, with Dynamic Client Registration when the server supports it). Tokens are stored with `keyring` under service `mcptidy`.
 
 ## Before / after `mcp.json`

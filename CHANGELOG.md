@@ -7,12 +7,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- **Behavior change:** HTTP MCP server URLs must use HTTPS unless the host is loopback (`127.0.0.1`, `localhost`, `::1`, or another loopback address). Remote `http://` URLs are rejected for `audit`, `wrap`, `serve`, and `proxy`. Userinfo is stripped from server URLs before connect.
+
 ### Fixed
 
 - `wrap` and `unwrap` rewrite `mcp.json` atomically (same-directory temp file, `fsync`, `os.replace`) and set user-only permissions (`0600` on POSIX, a user-only ACL on Windows). Profiles and backups use the same write path. `MCPTIDY_HOME` itself is tightened to `0700` or a user-only ACL.
 - `wrap` and `unwrap` refuse to follow a symlinked config unless the resolved path is passed explicitly.
 - `unwrap` restores from the profile's stored `original` object and reads `backup_path` only when that object is missing and the path resolves inside the backups directory.
 - Backup filenames include a unique suffix so two wraps in the same UTC second cannot collide.
+- `mcptidy proxy` validates the URL with the same rules as `mcp.json` entries, so `file:`, `ftp:`, and other non-HTTP(S) schemes fail with a clear error instead of being treated as HTTP.
+- The HTTP auth probe no longer follows redirects to another host or to a disallowed URL. Same-origin 307/308 hops are followed only when the next URL is HTTPS or loopback and passes the same public/loopback address checks the MCP SDK uses for discovered OAuth URLs.
 
 ## [0.3.1] - 2026-12-23
 
