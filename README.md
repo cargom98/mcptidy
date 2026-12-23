@@ -92,6 +92,8 @@ uvx mcptidy auth logout mcp-example-com
 
 Remote MCP URLs must use `https://`. Plain `http://` is accepted only for loopback hosts such as `127.0.0.1`, `localhost`, and `::1`. `file:`, `ftp:`, and other schemes are rejected.
 
+HTTP entries use Streamable HTTP unless `type` or `transport` is `sse`, in which case mcptidy opens the legacy SSE transport. If that first attempt fails and the URL is not an OAuth challenge, mcptidy tries the other HTTP transport. A server that only speaks one of the two can still connect when the config is unmarked or mislabeled.
+
 On first OAuth run, `proxy` opens the system browser (authorization code + PKCE, with Dynamic Client Registration when the server supports it). stderr prints the local start URL. Pass `--verbose` to print the full authorize URL, including `state`. Tokens are stored with `keyring` under service `mcptidy`. `mcptidy auth logout TARGET` deletes only that target's stored OAuth secrets.
 
 ## Before / after `mcp.json`
@@ -131,6 +133,8 @@ The host sees two flat-argument tools:
 - `call_tool(tool_name, arguments=None)` validates the flat argument object and dispatches to the upstream server.
 
 The MCP server `instructions` also name each wrapped server, its tool count, and whether it connected or is unavailable, so clients see the wrapped catalog as soon as they connect.
+
+`serve` keeps each upstream connection open. When a server sends `notifications/tools/list_changed`, or after a successful `call_tool`, mcptidy re-lists that server and rebuilds search. If a tool selection was saved, newly listed tools stay disabled until they are enabled on the setup page.
 
 Search-first mode is **on by default**. `call_tool` rejects any tool this session has not already seen from `search_tools`. An empty `search_tools()` still only lists server names. A keyword `query` and/or a `server` name returns matches and authorizes those tools. `serve`, `proxy`, and `wrap` all enable it unless you pass `--no-require-search`. `--require-search` remains accepted as an explicit enable.
 
@@ -230,6 +234,8 @@ mcp.run()
 ```
 
 Install the extra with `pip install 'mcptidy[fastmcp]'`. `enable_mcptidy` subclasses FastMCP's `BaseSearchTransform` and uses mcptidy's default hybrid ranking (BM25 fused with the bundled potion-base-4M model) and compact result lines. Pass `mode="bm25"` to opt out. It composes with `fastmcp-apikey-oauth`: authentication stays on `FastMCP(auth=...)`, discovery stays on the transform. mcptidy does not import or depend on `fastmcp-apikey-oauth`.
+
+A localhost FastMCP server that uses `fastmcp-apikey-oauth` as its OAuth facade can sit behind the local mcptidy gateway as a normal HTTP upstream. The client still talks only to mcptidy. `enable_mcptidy` on that same upstream is optional: the facade handles login, and the gateway handles discovery. If the upstream also runs `enable_mcptidy`, the gateway indexes that server's `search_tools` and `call_tool`. Do not put a fastmcp-apikey-oauth `stdio` or `proxy` launcher between mcptidy and the real server.
 
 `enable_mcptidy(mcp)` applies the same search-first rule by default and appends it to the server instructions. Tools passed as `always_visible` stay callable without a search. Pass `require_search=False` to opt out. `call_tool` also runs the same argument schema checks as the stdio proxy before dispatch.
 
