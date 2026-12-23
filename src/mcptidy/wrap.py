@@ -26,6 +26,7 @@ from mcptidy.paths import (
     write_private_file,
 )
 from mcptidy.secrets import (
+    annotate_wrapped_credentials,
     config_has_plaintext_secrets,
     payload_has_keychain_refs,
     payload_has_plaintext_secrets,
@@ -229,6 +230,17 @@ def vault_profile_secrets(
     return redacted_original, redacted_wrapped, redacted_launchers
 
 
+def _launcher_auth_map(config: McpConfig, wrapped_names: list[str]) -> dict[str, dict[str, Any] | None]:
+    found: dict[str, dict[str, Any] | None] = {}
+    for name in wrapped_names:
+        spec = config.servers.get(name)
+        if spec is None or not spec.launcher:
+            continue
+        auth = spec.launcher.get("auth")
+        found[name] = dict(auth) if isinstance(auth, dict) else None
+    return found
+
+
 def confined_backup_path(raw: Any) -> Path | None:
     """Return the backup file only when it resolves inside ``backups_dir()``."""
 
@@ -373,6 +385,11 @@ async def wrap_config(
             wrapped_servers=wrapped_servers,
             launcher_servers=launcher_servers,
         )
+        wrapped_servers = annotate_wrapped_credentials(
+            wrapped_servers,
+            profile=profile,
+            launcher_auth_by_server=_launcher_auth_map(config, wrapped),
+        )
         require_keychain_for_secrets(config.data)
         backup = backup_config(
             config,
@@ -405,6 +422,11 @@ async def wrap_config(
         original=config.data,
         wrapped_servers=wrapped_servers,
         launcher_servers=launcher_servers,
+    )
+    wrapped_servers = annotate_wrapped_credentials(
+        wrapped_servers,
+        profile=profile,
+        launcher_auth_by_server=_launcher_auth_map(config, wrapped),
     )
     backup = backup_config(config, _dumps_config(original))
     payload = {

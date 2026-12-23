@@ -45,6 +45,7 @@ class ServerSpec:
     headers: dict[str, str] = field(default_factory=dict)
     source_raw: dict[str, Any] = field(default_factory=dict)
     launcher: dict[str, Any] | None = None
+    auth: dict[str, Any] | None = None
 
     @property
     def is_http(self) -> bool:
@@ -131,6 +132,54 @@ def _skip_launcher_flags(tokens: list[str], start: int) -> int:
     return index
 
 
+def _collect_launcher_credentials(tokens: list[str]) -> dict[str, Any]:
+    """Read public launcher flags that name the env var, header, and keychain slug."""
+
+    env_vars: list[str] = []
+    service: str | None = None
+    header: str | None = None
+    header_prefix: str | None = None
+    raw_header = False
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if token == "--":
+            break
+        if token == "--env-var" and index + 1 < len(tokens):
+            env_vars.append(tokens[index + 1])
+            index += 2
+            continue
+        if token == "--service" and index + 1 < len(tokens):
+            service = tokens[index + 1]
+            index += 2
+            continue
+        if token == "--header" and index + 1 < len(tokens):
+            header = tokens[index + 1]
+            index += 2
+            continue
+        if token == "--header-prefix" and index + 1 < len(tokens):
+            header_prefix = tokens[index + 1]
+            index += 2
+            continue
+        if token == "--raw-header":
+            raw_header = True
+            index += 1
+            continue
+        index += 1
+    collected: dict[str, Any] = {}
+    if env_vars:
+        collected["env_vars"] = env_vars
+    if service:
+        collected["launcher_service"] = service
+    if header:
+        collected["header"] = header
+    if header_prefix:
+        collected["header_prefix"] = header_prefix
+    if raw_header:
+        collected["raw_header"] = True
+    return collected
+
+
 def parse_launcher_entry(name: str, command: str, args: list[str]) -> dict[str, Any] | None:
     """Return the inner server behind a fastmcp-apikey-oauth launcher, if this is one."""
 
@@ -154,6 +203,7 @@ def parse_launcher_entry(name: str, command: str, args: list[str]) -> dict[str, 
             f"Server {name!r} looks like a fastmcp-apikey-oauth launcher but has no stdio or proxy target"
         )
     subcommand = rest[sub_at]
+    credentials = _collect_launcher_credentials(rest)
     if subcommand == "stdio":
         after = rest[sub_at + 1 :]
         if "--" in after:
@@ -164,13 +214,37 @@ def parse_launcher_entry(name: str, command: str, args: list[str]) -> dict[str, 
         if not inner_tokens:
             raise ValueError(f"Server {name!r} fastmcp-apikey-oauth stdio launcher is missing the wrapped command")
         inner_command, *inner_args = inner_tokens
-        return {"command": inner_command, "args": inner_args}
+        parsed: dict[str, Any] = {"command": inner_command, "args": inner_args}
+        if credentials.get("env_vars"):
+            parsed["auth"] = {
+                "kind": "api_key",
+                "inject": "env",
+                "env_vars": list(credentials["env_vars"]),
+                "launcher_service": credentials.get("launcher_service"),
+            }
+        return parsed
     if subcommand == "proxy":
         after = rest[sub_at + 1 :]
         url_at = _skip_launcher_flags(after, 0)
         if url_at >= len(after) or after[url_at].startswith("-"):
             raise ValueError(f"Server {name!r} fastmcp-apikey-oauth proxy launcher is missing the server URL")
-        return {"url": after[url_at]}
+        header = str(credentials.get("header") or "Authorization")
+        raw_header = bool(credentials.get("raw_header"))
+        prefix = credentials.get("header_prefix")
+        if prefix is None and header.lower() == "authorization" and not raw_header:
+            prefix = "Bearer"
+        parsed = {
+            "url": after[url_at],
+            "auth": {
+                "kind": "api_key",
+                "inject": "header",
+                "header": header,
+                "header_prefix": prefix,
+                "raw_header": raw_header,
+                "launcher_service": credentials.get("launcher_service"),
+            },
+        }
+        return parsed
     raise ValueError(
         f"Server {name!r} looks like a fastmcp-apikey-oauth launcher but uses unsupported command {subcommand!r}"
     )
@@ -184,6 +258,7 @@ def parse_server(name: str, raw: Any) -> ServerSpec:
     transport = str(raw.get("type") or raw.get("transport") or "").lower()
     headers = _as_str_dict(raw.get("headers") or raw.get("envHttpHeaders") or {})
     source_raw = dict(raw)
+    auth = raw.get("auth") if isinstance(raw.get("auth"), dict) else None
     if url:
         if not transport:
             transport = "http"
@@ -199,6 +274,7 @@ def parse_server(name: str, raw: Any) -> ServerSpec:
             url=sanitized,
             headers=headers,
             source_raw=source_raw,
+            auth=auth,
         )
     if command is None or command == "":
         raise ValueError(f"Server {name!r} needs a command or url")
@@ -219,7 +295,10 @@ def parse_server(name: str, raw: Any) -> ServerSpec:
             "kind": "proxy" if inner.is_http else "stdio",
             "command": command_text,
             "args": args,
+            "auth": launcher.get("auth"),
         }
+        if launcher.get("auth") and inner.auth is None:
+            inner.auth = dict(launcher["auth"])
         if headers and inner.is_http and not inner.headers:
             inner.headers = headers
         return inner
@@ -236,6 +315,7 @@ def parse_server(name: str, raw: Any) -> ServerSpec:
         cwd=str(cwd) if cwd else None,
         headers=headers,
         source_raw=source_raw,
+        auth=auth,
     )
 
 

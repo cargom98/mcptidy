@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- `serve` reads API-key credential references from the wrap profile at connect time. A stdio key is injected into the child environment, and an HTTP key is sent as the configured header. Missing keychain entries or a missing key stop that server with a clear error and write no plaintext secret file.
+
 ### Security
 
 - **Behavior change:** `wrap` moves secret-like `env` and `headers` values into the OS keychain and writes keychain references in the profile and backup. Dummy or real secret values are not stored in `~/.mcptidy` profiles or backups, and wrapped servers leave `mcp.json` without those values. If the keychain is unavailable, wrap stops with a clear error and does not write a plaintext secret file or `tokens.json`.

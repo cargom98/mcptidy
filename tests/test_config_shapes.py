@@ -139,6 +139,31 @@ def test_parse_server_recognizes_stdio_and_proxy_launchers():
     assert proxy.is_launcher
     assert proxy.url == "https://mcp.example.com/mcp"
     assert proxy.is_http
+    assert proxy.auth is not None
+    assert proxy.auth["inject"] == "header"
+    assert proxy.auth["header"] == "Authorization"
+    assert proxy.auth["header_prefix"] == "Bearer"
+    stdio_auth = parse_server(
+        "firecrawl",
+        {
+            "command": "uvx",
+            "args": [
+                "fastmcp-apikey-oauth",
+                "stdio",
+                "--env-var",
+                "FIRECRAWL_API_KEY",
+                "--service",
+                "firecrawl",
+                "--",
+                "npx",
+                "-y",
+                "firecrawl-mcp",
+            ],
+        },
+    )
+    assert stdio_auth.auth is not None
+    assert stdio_auth.auth["env_vars"] == ["FIRECRAWL_API_KEY"]
+    assert stdio_auth.auth["launcher_service"] == "firecrawl"
 
 
 @pytest.mark.asyncio

@@ -10,7 +10,7 @@ from mcptidy.cli import main
 from mcptidy.keychain import KeychainUnavailable
 from mcptidy.paths import profile_path
 from mcptidy.runtime import servers_from_profile
-from mcptidy.secrets import is_keychain_ref, secret_account
+from mcptidy.secrets import is_keychain_ref, resolve_server_secrets, secret_account
 from mcptidy.wrap import unwrap_config, wrap_config
 
 DUMMY_ENV = "dummy-stdio-api-key-VALUE-9f3a"
@@ -128,8 +128,14 @@ async def test_wrap_moves_dummy_secrets_to_keychain(
     assert list(mcptidy_home.rglob("tokens.json")) == []
     servers = servers_from_profile("secrets")
     assert servers["stdio"].env is not None
-    assert servers["stdio"].env["FIRECRAWL_API_KEY"] == DUMMY_ENV
-    assert servers["remote"].headers["Authorization"] == f"Bearer {DUMMY_HEADER}"
+    assert is_keychain_ref(servers["stdio"].env["FIRECRAWL_API_KEY"])
+    resolved_stdio = resolve_server_secrets(servers["stdio"].raw)
+    resolved_remote = resolve_server_secrets(servers["remote"].raw)
+    assert resolved_stdio["env"]["FIRECRAWL_API_KEY"] == DUMMY_ENV
+    assert resolved_remote["headers"]["Authorization"] == f"Bearer {DUMMY_HEADER}"
+    assert servers["stdio"].auth is not None
+    assert servers["stdio"].auth["kind"] == "api_key"
+    assert servers["remote"].auth is not None
 
 
 @pytest.mark.asyncio
@@ -337,5 +343,9 @@ async def test_wrap_launcher_env_secret_is_not_written(
     assert DUMMY_LAUNCHER in stored.values()
     servers = servers_from_profile("launcher")
     assert servers["firecrawl"].env is not None
-    assert servers["firecrawl"].env["EXAMPLE_API_KEY"] == DUMMY_LAUNCHER
+    assert is_keychain_ref(servers["firecrawl"].env["EXAMPLE_API_KEY"])
+    resolved = resolve_server_secrets(servers["firecrawl"].raw)
+    assert resolved["env"]["EXAMPLE_API_KEY"] == DUMMY_LAUNCHER
     assert "fastmcp-apikey-oauth" not in servers["firecrawl"].args
+    assert servers["firecrawl"].auth is not None
+    assert servers["firecrawl"].auth["credentials"][0]["name"] == "EXAMPLE_API_KEY"
