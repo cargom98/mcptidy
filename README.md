@@ -64,6 +64,9 @@ Older wrapped configs whose `serve` args omit `--mode` pick up the hybrid defaul
 ## 60-second quickstart
 
 ```bash
+# 0. First-run setup: list servers and connect each one (before wrap)
+uvx mcptidy setup
+
 # 1. Measure the config you already use (read-only)
 uvx mcptidy audit
 #    server      transport   tools   tokens   status
@@ -180,6 +183,7 @@ Default ranking is **hybrid**. BM25 still uses `snake_case` / `camelCase` splitt
 | `mcptidy unwrap [--profile NAME]` | Restore the original config. Secret values stay in the OS keychain; restored `env` and `headers` keep keychain references. |
 | `mcptidy serve --profile NAME [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | Stdio proxy used by the rewritten `mcp.json`. Hybrid ranking, search-first mode, and monitoring are on by default. Search-first mode rejects undiscovered `call_tool` names. Monitoring records local usage events. |
 | `mcptidy proxy URL [--client-id ID] [--redirect-port PORT] [--name SLUG] [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | One remote HTTP/OAuth server over stdio. Hybrid ranking, search-first mode, and monitoring are on by default. |
+| `mcptidy setup [--config PATH] [--profile NAME] [--port N] [--no-browser]` | Localhost setup page at `http://127.0.0.1:8788/` by default. Lists servers from the user's config and connects each one. |
 | `mcptidy dashboard [--port N] [--no-browser]` | Localhost usage dashboard at `http://127.0.0.1:8787/` by default. |
 | `mcptidy auth status` / `mcptidy auth logout TARGET` | Inspect stored OAuth targets, or delete one target's keychain secrets. Other targets stay signed in. |
 | `mcptidy --verbose` / `-v` | Debug logging. OAuth may then print the full authorize URL, including `state`. |
@@ -195,6 +199,7 @@ Cursor and Claude Code can already defer tool definitions. The audit still repor
 - Concurrent OAuth store updates are serialized with a lock file under the mcptidy home directory. The lock file holds no token data.
 - Wrap profiles, backups, and usage logs are written under `~/.mcptidy/` with user-only permissions on POSIX.
 - Secret-like `env` and `headers` values found at wrap time are stored in the OS keychain under service `mcptidy`. Profiles, backups, and unwrap output keep keychain references, not the secret values. If the keychain is unavailable, wrap and unwrap fail closed and do not write a plaintext secret file.
+- `mcptidy setup` stores API keys entered on the local page in the OS keychain under service `mcptidy`. The page shows connection state without secret values. A previously saved mcptidy key or OAuth token is reused. A key saved only by fastmcp-apikey-oauth is not reused yet, because that package has no supported public keychain read API; enter the key on the setup page so mcptidy can store it under its own reference. Setup binds to loopback only, rejects foreign `Host` headers, and rejects cross-site state-changing requests. A missing keychain stops setup and writes no secret file.
 - Usage monitoring is on by default. Event files never store tokens, headers, argument values, or result bodies. Search query text is stored unless you pass `--monitor-no-query`. The dashboard shows that query-storage note. Pass `--no-monitor` to turn recording off. Usage files older than 14 days are deleted; the dashboard serves that recent window, capped at 5,000 events.
 - OAuth browser login prints the local start URL. The full authorize URL, including `state`, is printed only with `--verbose`.
 - `mcptidy auth logout TARGET` deletes only that target's OAuth secrets.
