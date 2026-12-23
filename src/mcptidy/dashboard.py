@@ -24,6 +24,17 @@ DEFAULT_PORT = 8787
 _STALE_SECONDS = 45
 _RECENT_LIMIT = 80
 _HTML_PATH = Path(__file__).with_name("dashboard.html")
+_LOOPBACK_HOSTNAMES = frozenset({"127.0.0.1", "localhost", "::1"})
+_CONTENT_SECURITY_POLICY = (
+    "default-src 'none'; "
+    "script-src 'unsafe-inline'; "
+    "style-src 'unsafe-inline'; "
+    "connect-src 'self'; "
+    "img-src 'self'; "
+    "base-uri 'none'; "
+    "form-action 'none'; "
+    "frame-ancestors 'none'"
+)
 
 
 def _parse_ts(value: str | None) -> datetime | None:
@@ -360,6 +371,52 @@ def snapshot() -> dict[str, Any]:
     }
 
 
+def _split_host_header(value: str) -> tuple[str, str | None] | None:
+    """Return (hostname, port or None) from a Host header, or None if it is malformed."""
+
+    if value.startswith("["):
+        end = value.find("]")
+        if end <= 1:
+            return None
+        hostname = value[1:end]
+        rest = value[end + 1 :]
+        if not rest:
+            return hostname, None
+        if rest.startswith(":") and rest[1:]:
+            return hostname, rest[1:]
+        return None
+    if value.count(":") == 0:
+        return value, None
+    if value.count(":") == 1:
+        hostname, port_text = value.split(":", 1)
+        if not hostname or not port_text:
+            return None
+        return hostname, port_text
+    return None
+
+
+def host_header_allowed(host_header: str | None, port: int) -> bool:
+    """Accept only loopback Host values for the bound dashboard port."""
+
+    if host_header is None:
+        return False
+    value = host_header.strip()
+    if not value or any(char.isspace() for char in value):
+        return False
+    parsed = _split_host_header(value)
+    if parsed is None:
+        return False
+    hostname, port_text = parsed
+    if hostname.lower() not in _LOOPBACK_HOSTNAMES:
+        return False
+    if port_text is None:
+        # Browsers omit the port only for the default HTTP port.
+        return port == 80
+    if not port_text.isdigit():
+        return False
+    return int(port_text) == port
+
+
 def usage_fingerprint() -> tuple[int, int, int]:
     directory = usage_dir()
     live = usage_live_dir()
@@ -384,6 +441,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         log.debug("%s - %s", self.address_string(), format % args)
 
     def do_GET(self) -> None:  # noqa: N802
+        if not self._require_loopback_host():
+            return
         parsed = urlparse(self.path)
         path = parsed.path
         if path in {"/", "/index.html"}:
@@ -406,9 +465,23 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         if path == "/favicon.ico":
             self.send_response(204)
+            self._send_security_headers()
             self.end_headers()
             return
         self._send_json({"error": "not found"}, status=404)
+
+    def _require_loopback_host(self) -> bool:
+        hosts = self.headers.get_all("Host")
+        bound_port = int(self.server.server_address[1])
+        if hosts is None or len(hosts) != 1 or not host_header_allowed(hosts[0], bound_port):
+            self._send_json({"error": "invalid host"}, status=400)
+            return False
+        return True
+
+    def _send_security_headers(self) -> None:
+        self.send_header("Content-Security-Policy", _CONTENT_SECURITY_POLICY)
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
 
     def _send_html(self) -> None:
         try:
@@ -418,6 +491,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        self._send_security_headers()
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -427,6 +501,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        self._send_security_headers()
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -436,6 +511,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Connection", "keep-alive")
+        self._send_security_headers()
         self.end_headers()
         last = None
         try:

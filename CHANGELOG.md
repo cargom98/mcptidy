@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- The localhost dashboard now rejects requests whose `Host` header is not `127.0.0.1`, `localhost`, or `[::1]` for the bound port. That blocks DNS-rebinding reads of stored usage data. Responses include `Content-Security-Policy`, `X-Frame-Options: DENY`, and `Referrer-Policy: no-referrer`. The server still binds to `127.0.0.1` only.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added

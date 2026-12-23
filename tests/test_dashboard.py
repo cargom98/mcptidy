@@ -8,7 +8,7 @@ import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
-from mcptidy.dashboard import DASHBOARD_HOST, LocalDashboardServer, _pid_alive, snapshot
+from mcptidy.dashboard import DASHBOARD_HOST, LocalDashboardServer, _pid_alive, host_header_allowed, snapshot
 from mcptidy.monitor import UsageMonitor, events_path_for
 from mcptidy.paths import ensure_private_dir, profile_path, usage_dir, write_private_file
 
@@ -62,6 +62,42 @@ def _get(url: str) -> tuple[int, str, str]:
         return response.status, response.headers.get_content_type(), body
 
 
+def _http_exchange(
+    port: int, path: str, host: str, extra_headers: list[str] | None = None
+) -> tuple[int, dict[str, str], bytes]:
+    header_lines = [f"GET {path} HTTP/1.1", f"Host: {host}", "Connection: close"]
+    if extra_headers:
+        header_lines.extend(extra_headers)
+    request = ("\r\n".join(header_lines) + "\r\n\r\n").encode("ascii")
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as sock:
+        sock.sendall(request)
+        chunks: list[bytes] = []
+        while True:
+            data = sock.recv(65536)
+            if not data:
+                break
+            chunks.append(data)
+    raw = b"".join(chunks)
+    header_blob, _, body = raw.partition(b"\r\n\r\n")
+    lines = header_blob.decode("iso-8859-1").split("\r\n")
+    status = int(lines[0].split()[1])
+    headers: dict[str, str] = {}
+    for line in lines[1:]:
+        if ":" in line:
+            key, value = line.split(":", 1)
+            headers[key.lower()] = value.strip()
+    return status, headers, body
+
+
+def _assert_security_headers(headers: dict[str, str]) -> None:
+    csp = headers.get("content-security-policy", "")
+    assert "default-src 'none'" in csp
+    assert "connect-src 'self'" in csp
+    assert "frame-ancestors 'none'" in csp
+    assert headers.get("x-frame-options") == "DENY"
+    assert headers.get("referrer-policy") == "no-referrer"
+
+
 def test_dashboard_binds_localhost_and_serves_endpoints(mcptidy_home):
     _write_sample_events()
     httpd = LocalDashboardServer(0)
@@ -98,6 +134,19 @@ def test_dashboard_binds_localhost_and_serves_endpoints(mcptidy_home):
         blob = json.dumps(snap)
         assert XSS_TOOL in blob
 
+        localhost_status, _, localhost_html = _http_exchange(port, "/", f"localhost:{port}")
+        assert localhost_status == 200
+        assert "mcptidy usage" in localhost_html.decode("utf-8")
+
+        page_status, page_headers, _ = _http_exchange(port, "/", f"127.0.0.1:{port}")
+        assert page_status == 200
+        _assert_security_headers(page_headers)
+
+        api_status, api_headers, api_body = _http_exchange(port, "/api/snapshot", f"127.0.0.1:{port}")
+        assert api_status == 200
+        _assert_security_headers(api_headers)
+        assert XSS_TOOL in api_body.decode("utf-8")
+
         # The HTML shell itself must not interpolate stored names.
         assert XSS_TOOL not in html
 
@@ -131,6 +180,63 @@ def test_dashboard_sse_sends_snapshot(mcptidy_home):
                 deadline_reads += 1
             assert "data:" in collected
             assert "github" in collected
+            assert response.headers.get("X-Frame-Options") == "DENY"
+            assert response.headers.get("Referrer-Policy") == "no-referrer"
+            assert "default-src 'none'" in (response.headers.get("Content-Security-Policy") or "")
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(timeout=2)
+
+
+def test_host_header_allowed_loopback_only():
+    assert host_header_allowed("127.0.0.1:8787", 8787) is True
+    assert host_header_allowed("localhost:8787", 8787) is True
+    assert host_header_allowed("LOCALHOST:8787", 8787) is True
+    assert host_header_allowed("[::1]:8787", 8787) is True
+    assert host_header_allowed("localhost", 80) is True
+    assert host_header_allowed("127.0.0.1", 80) is True
+    assert host_header_allowed("[::1]", 80) is True
+    assert host_header_allowed("evil.example:8787", 8787) is False
+    assert host_header_allowed("127.0.0.1.evil.example:8787", 8787) is False
+    assert host_header_allowed("localhost:8788", 8787) is False
+    assert host_header_allowed("localhost", 8787) is False
+    assert host_header_allowed("127.0.0.1:8787.evil", 8787) is False
+    assert host_header_allowed("localhost:8787 extra", 8787) is False
+    assert host_header_allowed("", 8787) is False
+    assert host_header_allowed(None, 8787) is False
+
+
+def test_dashboard_rejects_foreign_host_on_page_api_and_sse(mcptidy_home):
+    _write_sample_events()
+    httpd = LocalDashboardServer(0)
+    port = httpd.server_address[1]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    try:
+        foreign = f"evil.example:{port}"
+        for path in ("/", "/api/snapshot", "/api/status", "/api/events"):
+            status, headers, body = _http_exchange(port, path, foreign)
+            assert status == 400, path
+            _assert_security_headers(headers)
+            text = body.decode("utf-8")
+            assert "invalid host" in text
+            assert "github" not in text
+            assert "create issue" not in text
+            assert "mcptidy usage" not in text
+
+        missing_status, _, missing_body = _http_exchange(port, "/api/snapshot", "")
+        assert missing_status == 400
+        assert b"github" not in missing_body
+
+        duplicate_status, _, duplicate_body = _http_exchange(
+            port,
+            "/api/snapshot",
+            f"127.0.0.1:{port}",
+            extra_headers=[f"Host: evil.example:{port}"],
+        )
+        assert duplicate_status == 400
+        assert b"github" not in duplicate_body
     finally:
         httpd.shutdown()
         httpd.server_close()
