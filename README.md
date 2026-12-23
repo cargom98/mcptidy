@@ -194,7 +194,8 @@ Cursor and Claude Code can already defer tool definitions. The audit still repor
 - Concurrent OAuth store updates are serialized with a lock file under the mcptidy home directory. The lock file holds no token data.
 - Wrap profiles, backups, and usage logs are written under `~/.mcptidy/` with user-only permissions on POSIX.
 - Usage monitoring is on by default. Event files never store tokens, headers, argument values, or result bodies. Pass `--no-monitor` to turn recording off.
-- Static `Authorization: Bearer` headers in `mcp.json` are passed through to the upstream server.
+- Static `Authorization: Bearer` headers in `mcp.json` are passed through to the upstream server, along with any other configured headers. Other headers do not disable OAuth: a 401 still starts browser login unless a bearer token is configured.
+- `mcptidy proxy --client-id` uses that pre-registered client with the authorization server issuer discovered for the MCP URL. Without `--client-id`, login still uses Dynamic Client Registration.
 - Collapsing `tools/list` changes discovery, not authorization. Search-first mode is on by default, so `call_tool` rejects tools this session has not discovered via `search_tools`. Pass `--no-require-search` to allow direct calls by name. Keep real access control on the upstream server.
 - Tool descriptions from third-party servers are untrusted model input.
 

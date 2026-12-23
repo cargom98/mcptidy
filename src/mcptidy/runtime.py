@@ -17,7 +17,7 @@ from mcptidy.log import get_logger
 from mcptidy.monitor import DISABLED_MONITOR, UsageMonitor, elapsed_ms, result_token_count
 from mcptidy.oauth_store import KeyringOAuthStore
 from mcptidy.search import SearchEngine, format_search_results
-from mcptidy.upstream import connect_spec, list_all_tools
+from mcptidy.upstream import connect_spec, header_bearer, list_all_tools
 from mcptidy.validate import format_schema_hint, validate_arguments
 from mcptidy.wrap import load_profile
 
@@ -76,7 +76,9 @@ class ProxyRuntime:
 
     async def start(self) -> None:
         store = None
-        needs_oauth = self.oauth and any(spec.is_http and not spec.headers for spec in self.servers.values())
+        needs_oauth = self.oauth and any(
+            spec.is_http and not header_bearer(spec.headers) for spec in self.servers.values()
+        )
         if needs_oauth:
             try:
                 from mcptidy.keychain import assert_secure_keyring
@@ -133,7 +135,7 @@ class ProxyRuntime:
             listed = await list_all_tools(client)
             return client, listed
 
-        if spec.transport == "stdio" or spec.headers or not spec.is_http:
+        if spec.transport == "stdio" or not spec.is_http or header_bearer(spec.headers):
             return await _open(False)
         try:
             return await _open(False)
