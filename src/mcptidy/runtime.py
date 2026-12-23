@@ -13,9 +13,11 @@ from mcp.server.mcpserver import MCPServer
 from mcptidy.auth_detect import http_auth_challenge
 from mcptidy.catalog import IndexedTool
 from mcptidy.config import ServerSpec, parse_server
+from mcptidy.limits import MAX_TOTAL_TOOLS
 from mcptidy.log import get_logger
 from mcptidy.monitor import DISABLED_MONITOR, UsageMonitor, elapsed_ms, result_token_count
 from mcptidy.oauth_store import KeyringOAuthStore
+from mcptidy.redact import redact_upstream_error
 from mcptidy.search import SearchEngine, format_search_results
 from mcptidy.upstream import connect_spec, header_bearer, list_all_tools
 from mcptidy.validate import format_schema_hint, validate_arguments
@@ -98,20 +100,32 @@ class ProxyRuntime:
                 self._clients[name] = client
                 from mcptidy.catalog import tool_from_mcp
 
+                remaining = max(0, MAX_TOTAL_TOOLS - len(indexed))
+                if remaining < len(listed):
+                    log.warning(
+                        "truncated catalog for %s to %s tools to stay within the %s tool total cap",
+                        name,
+                        remaining,
+                        MAX_TOTAL_TOOLS,
+                    )
+                    listed = listed[:remaining]
+                accepted = 0
                 for tool in listed:
                     item = tool_from_mcp(name, tool)
                     indexed.append(item)
                     self.tools[item.qualified_name] = item
+                    accepted += 1
                     # Also allow unqualified names when unique; resolved at call time.
                 if store is not None and spec.url:
                     store.remember_target(self.target_name or name, spec.url)
-                log.info("indexed %s tools from %s", len(listed), name)
-                self.monitor.connection(name, "connected", elapsed_ms(started), len(listed))
+                log.info("indexed %s tools from %s", accepted, name)
+                self.monitor.connection(name, "connected", elapsed_ms(started), accepted)
             except Exception as exc:
-                self.errors[name] = str(exc)
-                log.error("failed to connect %s: %s", name, exc)
+                message = redact_upstream_error(str(exc))
+                self.errors[name] = message
+                log.error("failed to connect %s: %s", name, message)
                 self.monitor.connection(
-                    name, "failed", elapsed_ms(started), 0, error=_short_error(str(exc), limit=160)
+                    name, "failed", elapsed_ms(started), 0, error=_short_error(message, limit=160)
                 )
         self.engine.build(indexed)
         if self.mode == "hybrid":
@@ -145,7 +159,13 @@ class ProxyRuntime:
             needs_auth = await http_auth_challenge(first, spec.url, headers=spec.headers or None)
             if not needs_auth:
                 raise
-            self.monitor.connection(spec.name, "oauth_required", 0, 0, error=_short_error(str(first), limit=160))
+            self.monitor.connection(
+                spec.name,
+                "oauth_required",
+                0,
+                0,
+                error=_short_error(redact_upstream_error(str(first)), limit=160),
+            )
             if store is None:
                 raise RuntimeError("OS keychain is required for OAuth MCP servers") from first
             log.info("%s requires OAuth; starting browser login", spec.name)
@@ -208,7 +228,7 @@ class ProxyRuntime:
             known = ", ".join(self.servers) or "(none)"
             return f"Unknown server {server!r}. Wrapped servers: {known}."
         if server in self.errors:
-            return f"Server {server!r} is unavailable: {self.errors[server]}"
+            return f"Server {server!r} is unavailable: {_short_error(self.errors[server], limit=160)}"
         tools = sorted((tool for tool in self.tools.values() if tool.server == server), key=lambda tool: tool.name)
         if not tools:
             return f"{server} is connected with 0 tools."
@@ -248,7 +268,9 @@ class ProxyRuntime:
             result_count = len(matches)
             text = format_search_results(matches)
             if self.errors:
-                failed = ", ".join(f"{name} ({err})" for name, err in self.errors.items())
+                failed = ", ".join(
+                    f"{name} ({_short_error(err, limit=160)})" for name, err in self.errors.items()
+                )
                 text += f"\n\nUnavailable servers: {failed}"
             return text
         finally:
@@ -302,14 +324,17 @@ class ProxyRuntime:
                 outcome = "server_unavailable"
                 text = (
                     f"Upstream server {tool.server!r} is not connected: "
-                    f"{self.errors.get(tool.server, 'unknown error')}"
+                    f"{_short_error(self.errors.get(tool.server, 'unknown error'), limit=160)}"
                 )
                 return text
             try:
                 result = await client.call_tool(tool.name, arguments or {})
             except Exception as exc:
                 outcome = "upstream_error"
-                text = f"Upstream call failed for {tool.qualified_name}: {exc}"
+                text = (
+                    f"Upstream call failed for {tool.qualified_name}: "
+                    f"{_short_error(redact_upstream_error(str(exc)), limit=160)}"
+                )
                 return text
             if getattr(result, "is_error", False) or getattr(result, "isError", False):
                 outcome = "upstream_error"
@@ -382,7 +407,7 @@ def servers_from_profile(profile: str) -> dict[str, ServerSpec]:
 
 
 def _short_error(message: str, limit: int = _ERROR_SNIPPET) -> str:
-    text = " ".join(str(message).split())
+    text = " ".join(redact_upstream_error(str(message)).split())
     if len(text) <= limit:
         return text
     return text[: limit - 1].rstrip() + "…"

@@ -10,6 +10,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Changed
 
 - **Behavior change:** HTTP MCP server URLs must use HTTPS unless the host is loopback (`127.0.0.1`, `localhost`, `::1`, or another loopback address). Remote `http://` URLs are rejected for `audit`, `wrap`, `serve`, and `proxy`. Userinfo is stripped from server URLs before connect.
+- Upstream `tools/list` catalogs are capped at 20 pages, 512 tools per server, and 2048 tools across wrapped servers. Tool names and titles longer than 256 characters are skipped or clipped, descriptions are clipped at 2048 characters, and tools whose input schema exceeds 32 KiB are skipped. Pagination stops on repeated or oversized cursors.
+- Connection and call errors shown in server instructions, `search_tools` output, stderr, audit errors, and usage logs redact URLs and credential-like values such as bearer tokens and authorization headers.
 
 ### Fixed
 
