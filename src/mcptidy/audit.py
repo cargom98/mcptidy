@@ -7,6 +7,7 @@ from typing import Any
 
 from mcptidy.auth_detect import exception_indicates_http_auth, http_auth_challenge
 from mcptidy.config import McpConfig, is_mcptidy_entry, resolve_config
+from mcptidy.redact import redact_upstream_error
 from mcptidy.tokens import count_payload_tokens, projected_wrap_tokens, tokenizer_name
 from mcptidy.upstream import UpstreamError, fetch_server_tools
 
@@ -42,7 +43,7 @@ async def _audit_one(name: str, spec: Any, timeout: float) -> dict[str, Any]:
         row["tokenizer"] = counted.tokenizer
         row["fallback"] = counted.fallback
     except Exception as exc:
-        message = str(exc)
+        message = redact_upstream_error(str(exc))
         needs_auth = False
         if spec.is_http:
             needs_auth = await http_auth_challenge(
@@ -60,7 +61,7 @@ async def _audit_one(name: str, spec: Any, timeout: float) -> dict[str, Any]:
             row["status"] = "error"
             row["error"] = message
         if isinstance(exc, UpstreamError) and row["status"] != "auth_required":
-            row["error"] = str(exc)
+            row["error"] = redact_upstream_error(str(exc))
     return row
 
 

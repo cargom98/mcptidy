@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any
+
+from mcptidy.limits import (
+    MAX_DESCRIPTION_CHARS,
+    MAX_SCHEMA_BYTES,
+    MAX_TITLE_CHARS,
+    MAX_TOOL_NAME_CHARS,
+)
 
 
 def schema_type(schema: Any) -> str:
@@ -152,29 +160,162 @@ class IndexedTool:
         }
 
 
-def tool_from_mcp(server: str, tool: Any) -> IndexedTool:
+def clip_text(value: str | None, limit: int) -> str | None:
+    if value is None:
+        return None
+    text = str(value)
+    if len(text) <= limit:
+        return text
+    return text[:limit]
+
+
+def schema_from_tool(tool: Any) -> dict[str, Any]:
     schema = getattr(tool, "input_schema", None)
     if schema is None:
         schema = getattr(tool, "inputSchema", None)
+    if schema is None and isinstance(tool, dict):
+        schema = tool.get("input_schema", tool.get("inputSchema"))
     if hasattr(schema, "model_dump"):
         schema = schema.model_dump(mode="json", by_alias=True, exclude_none=True)
     if not isinstance(schema, dict):
+        return {}
+    return schema
+
+
+def schema_byte_size(schema: dict[str, Any]) -> int:
+    try:
+        return len(json.dumps(schema, ensure_ascii=False, default=str).encode("utf-8"))
+    except (TypeError, ValueError):
+        return MAX_SCHEMA_BYTES + 1
+
+
+def listed_tool_payload(tool: Any) -> dict[str, Any]:
+    if hasattr(tool, "model_dump"):
+        dumped = tool.model_dump(mode="json", by_alias=True, exclude_none=True)
+        return dumped if isinstance(dumped, dict) else {"name": str(getattr(tool, "name", tool))}
+    if isinstance(tool, dict):
+        return dict(tool)
+    payload = {"name": str(getattr(tool, "name", tool))}
+    description = getattr(tool, "description", None)
+    if description is not None:
+        payload["description"] = description
+    title = getattr(tool, "title", None)
+    if title is not None:
+        payload["title"] = title
+    schema = schema_from_tool(tool)
+    if schema:
+        payload["inputSchema"] = schema
+    annotations = getattr(tool, "annotations", None)
+    if annotations is not None:
+        payload["annotations"] = annotations
+    return payload
+
+
+def bound_listed_tool(tool: Any) -> BoundListedTool | None:
+    """Return a size-capped copy of an upstream tool, or None to skip it."""
+
+    raw_name = getattr(tool, "name", None)
+    if raw_name is None and isinstance(tool, dict):
+        raw_name = tool.get("name")
+    name = str(raw_name or "").strip()
+    if not name or len(name) > MAX_TOOL_NAME_CHARS:
+        return None
+    schema = schema_from_tool(tool)
+    if schema_byte_size(schema) > MAX_SCHEMA_BYTES:
+        return None
+    description = getattr(tool, "description", None)
+    if description is None and isinstance(tool, dict):
+        description = tool.get("description")
+    title = getattr(tool, "title", None)
+    if title is None and isinstance(tool, dict):
+        title = tool.get("title")
+    annotations = getattr(tool, "annotations", None)
+    if annotations is None and isinstance(tool, dict):
+        annotations = tool.get("annotations")
+    clipped_description = clip_text(None if description is None else str(description), MAX_DESCRIPTION_CHARS)
+    clipped_title = clip_text(None if title is None else str(title), MAX_TITLE_CHARS)
+    payload = listed_tool_payload(tool)
+    payload["name"] = name
+    if clipped_description is None:
+        payload.pop("description", None)
+    else:
+        payload["description"] = clipped_description
+    if clipped_title is None:
+        payload.pop("title", None)
+    else:
+        payload["title"] = clipped_title
+    if "inputSchema" in payload or "input_schema" not in payload:
+        payload["inputSchema"] = schema
+        payload.pop("input_schema", None)
+    else:
+        payload["input_schema"] = schema
+    return BoundListedTool(
+        name=name,
+        description=clipped_description,
+        input_schema=schema,
+        title=clipped_title,
+        annotations=annotations,
+        payload=payload,
+    )
+
+
+@dataclass
+class BoundListedTool:
+    """Upstream tool after catalog-size limits have been applied."""
+
+    name: str
+    description: str | None = None
+    input_schema: dict[str, Any] = field(default_factory=dict)
+    title: str | None = None
+    annotations: Any = None
+    payload: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def inputSchema(self) -> dict[str, Any]:
+        return self.input_schema
+
+    def model_dump(
+        self, mode: str = "json", by_alias: bool = True, exclude_none: bool = True
+    ) -> dict[str, Any]:
+        if self.payload:
+            dumped = dict(self.payload)
+            if exclude_none:
+                return {key: value for key, value in dumped.items() if value is not None}
+            return dumped
+        payload: dict[str, Any] = {
+            "name": self.name,
+            "description": self.description,
+            "inputSchema" if by_alias else "input_schema": self.input_schema,
+            "title": self.title,
+        }
+        if self.annotations is not None:
+            payload["annotations"] = self.annotations
+        if exclude_none:
+            return {key: value for key, value in payload.items() if value is not None}
+        return payload
+
+
+def tool_from_mcp(server: str, tool: Any) -> IndexedTool:
+    schema = schema_from_tool(tool)
+    if schema_byte_size(schema) > MAX_SCHEMA_BYTES:
         schema = {}
     read_only_hint, destructive_hint = annotation_hints(tool)
+    name = clip_text(str(getattr(tool, "name", "")), MAX_TOOL_NAME_CHARS) or ""
+    description = getattr(tool, "description", None)
+    title = getattr(tool, "title", None)
     return IndexedTool(
         server=server,
-        name=str(tool.name),
-        description=getattr(tool, "description", None),
+        name=name,
+        description=clip_text(None if description is None else str(description), MAX_DESCRIPTION_CHARS),
         input_schema=schema,
-        title=getattr(tool, "title", None),
+        title=clip_text(None if title is None else str(title), MAX_TITLE_CHARS),
         read_only_hint=read_only_hint,
         destructive_hint=destructive_hint,
     )
 
 
 def serialize_listed_tool(tool: Any) -> dict[str, Any]:
-    if hasattr(tool, "model_dump"):
-        return tool.model_dump(mode="json", by_alias=True, exclude_none=True)
-    if isinstance(tool, dict):
-        return tool
-    return {"name": str(getattr(tool, "name", tool))}
+    bounded = tool if isinstance(tool, BoundListedTool) else bound_listed_tool(tool)
+    if bounded is None:
+        return {"name": str(getattr(tool, "name", tool))}
+    return bounded.model_dump(mode="json", by_alias=True, exclude_none=True)

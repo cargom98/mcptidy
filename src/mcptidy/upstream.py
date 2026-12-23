@@ -13,11 +13,13 @@ from typing import Any
 from mcp import Client, StdioServerParameters
 from mcp.client.oauth import BearerAuth, BrowserAuth, RegisteredClient, ServerSettings
 
-from mcptidy.catalog import IndexedTool, serialize_listed_tool, tool_from_mcp
+from mcptidy.catalog import BoundListedTool, IndexedTool, bound_listed_tool, serialize_listed_tool, tool_from_mcp
 from mcptidy.config import ServerSpec
 from mcptidy.keychain import assert_secure_keyring
+from mcptidy.limits import MAX_CURSOR_CHARS, MAX_LIST_PAGES, MAX_TOOLS_PER_SERVER
 from mcptidy.log import get_logger
 from mcptidy.oauth_store import KeyringOAuthStore
+from mcptidy.redact import redact_upstream_error
 
 log = get_logger("mcptidy.upstream")
 
@@ -153,7 +155,7 @@ async def connect_spec(
         async with client:
             yield client
     except Exception as exc:
-        raise UpstreamError(f"{spec.name}: {exc}") from exc
+        raise UpstreamError(f"{spec.name}: {redact_upstream_error(str(exc))}") from exc
 
 
 async def _client_with_headers(spec: ServerSpec, timeout: float) -> Client:
@@ -165,15 +167,57 @@ async def _client_with_headers(spec: ServerSpec, timeout: float) -> Client:
     return Client(transport, read_timeout_seconds=timeout)
 
 
-async def list_all_tools(client: Client) -> list[Any]:
-    tools: list[Any] = []
-    cursor = None
+async def list_all_tools(
+    client: Client,
+    *,
+    max_tools: int = MAX_TOOLS_PER_SERVER,
+    max_pages: int = MAX_LIST_PAGES,
+) -> list[BoundListedTool]:
+    """List upstream tools with page, count, and per-tool size caps."""
+
+    tools: list[BoundListedTool] = []
+    cursor: str | None = None
+    seen_cursors: set[str] = set()
+    skipped = 0
+    pages = 0
+    tool_limit = max(0, int(max_tools))
+    page_limit = max(1, int(max_pages))
+    truncated = False
     while True:
-        result = await client.list_tools(cursor=cursor)
-        tools.extend(result.tools)
-        cursor = getattr(result, "next_cursor", None)
-        if not cursor:
+        if pages >= page_limit or len(tools) >= tool_limit:
+            truncated = True
             break
+        pages += 1
+        result = await client.list_tools(cursor=cursor)
+        page_tools = list(getattr(result, "tools", None) or [])
+        for index, raw in enumerate(page_tools):
+            if len(tools) >= tool_limit:
+                truncated = True
+                break
+            bounded = bound_listed_tool(raw)
+            if bounded is None:
+                skipped += 1
+                continue
+            tools.append(bounded)
+            if len(tools) >= tool_limit and (index + 1 < len(page_tools) or getattr(result, "next_cursor", None)):
+                truncated = True
+                break
+        next_cursor = getattr(result, "next_cursor", None)
+        if truncated or not next_cursor:
+            break
+        cursor_text = str(next_cursor)
+        if len(cursor_text) > MAX_CURSOR_CHARS or cursor_text in seen_cursors:
+            log.warning("stopped listing tools after an invalid or repeated pagination cursor")
+            truncated = True
+            break
+        seen_cursors.add(cursor_text)
+        cursor = cursor_text
+    if pages >= page_limit and truncated:
+        log.warning("stopped listing tools after %s pages", page_limit)
+    if skipped:
+        log.warning("skipped %s upstream tools that exceeded catalog size limits", skipped)
+    if truncated and len(tools) >= tool_limit:
+        log.warning("truncated upstream catalog at %s tools", tool_limit)
     return tools
 
 

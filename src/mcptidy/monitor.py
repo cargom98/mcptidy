@@ -13,6 +13,7 @@ from typing import Any
 
 from mcptidy.log import get_logger
 from mcptidy.paths import append_private_line, ensure_private_dir, usage_dir, usage_live_dir, write_private_file
+from mcptidy.redact import redact_upstream_error
 from mcptidy.tokens import count_tokens
 
 log = get_logger("mcptidy.monitor")
@@ -92,6 +93,12 @@ def _clip(value: str | None, limit: int) -> str | None:
     return text[: limit - 1].rstrip() + "…"
 
 
+def _clip_error(value: str | None, limit: int) -> str | None:
+    if value is None:
+        return None
+    return _clip(redact_upstream_error(value), limit)
+
+
 def sanitize_event(event: dict[str, Any]) -> dict[str, Any]:
     """Drop secret-bearing keys. Callers must not pass argument or result bodies."""
 
@@ -166,7 +173,7 @@ class UsageMonitor:
         self._servers[server] = {
             "status": status if outcome != "failed" else "unavailable",
             "tool_count": int(tool_count),
-            "error": _clip(error, _ERROR_LIMIT),
+            "error": _clip_error(error, _ERROR_LIMIT),
         }
         if outcome == "connected":
             self._servers[server]["status"] = "connected"
@@ -178,7 +185,7 @@ class UsageMonitor:
                 "outcome": outcome,
                 "duration_ms": int(duration_ms),
                 "tool_count": int(tool_count),
-                "error": _clip(error, _ERROR_LIMIT),
+                "error": _clip_error(error, _ERROR_LIMIT),
             }
         )
         self.write_live()

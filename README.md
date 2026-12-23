@@ -197,6 +197,8 @@ Cursor and Claude Code can already defer tool definitions. The audit still repor
 - Static `Authorization: Bearer` headers in `mcp.json` are passed through to the upstream server.
 - Collapsing `tools/list` changes discovery, not authorization. Search-first mode is on by default, so `call_tool` rejects tools this session has not discovered via `search_tools`. Pass `--no-require-search` to allow direct calls by name. Keep real access control on the upstream server.
 - Tool descriptions from third-party servers are untrusted model input.
+- Upstream catalogs are capped: 20 `tools/list` pages, 512 tools per server, 2048 tools total, 256-character tool names and titles, 2048-character descriptions, and 32 KiB input schemas. Oversized catalogs are truncated or skipped rather than loaded without bound.
+- Connection and call errors shown to the model, written to stderr, or stored in usage logs have URLs and credential-like values redacted.
 
 ## FastMCP helper
 
