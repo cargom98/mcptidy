@@ -67,6 +67,15 @@
     ul.findings li { margin: 6px 0; }
     .empty { color: var(--muted); }
     code { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px; }
+    .notice {
+      margin: 0 24px;
+      padding: 12px 14px;
+      border: 1px solid var(--warn);
+      border-radius: 10px;
+      background: #2a2416;
+      color: var(--ink);
+    }
+    .notice strong { color: var(--warn); }
   </style>
 </head>
 <body>
@@ -77,6 +86,12 @@
     </div>
     <div id="live-state" class="stale">connecting…</div>
   </header>
+  <p class="notice" id="privacy-note">
+    <strong>Search queries are stored by default.</strong>
+    Usage logs can include text typed by the model or the user. Pass
+    <code>--monitor-no-query</code> to keep monitoring on without saving query text.
+    This page shows the last 14 days of events, capped at 5,000 lines.
+  </p>
   <main>
     <section>
       <h2>Current status</h2>
@@ -153,7 +168,7 @@
       liveState.className = sessions.length ? "live" : "stale";
       liveState.textContent = sessions.length
         ? sessions.length + " live session" + (sessions.length === 1 ? "" : "s")
-        : "no live proxy · showing stored events";
+        : "no live proxy · showing the recent usage window";
 
       const metrics = document.getElementById("metrics");
       metrics.replaceChildren(

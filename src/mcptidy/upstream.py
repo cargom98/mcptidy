@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import asyncio
-import os
+import logging
 import shutil
 import sys
-from collections.abc import AsyncIterator, Sequence
+import webbrowser
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -39,12 +40,22 @@ def resolve_stdio_command(command: str) -> str:
     return found or command
 
 
-def merged_stdio_env(extra: dict[str, str] | None) -> dict[str, str] | None:
-    if not extra:
-        return None
-    env = dict(os.environ)
-    env.update(extra)
-    return extra
+def stdio_env(extra: dict[str, str] | None) -> dict[str, str] | None:
+    """Return configured stdio overrides. The MCP SDK merges them over its default environment."""
+
+    return extra or None
+
+
+def oauth_verbose_logging() -> bool:
+    return log.isEnabledFor(logging.DEBUG)
+
+
+async def open_oauth_start_url(url: str, *, open_browser: bool = True) -> None:
+    """Print the local OAuth start URL. The full authorize URL, including state, stays off stderr."""
+
+    print(f"Open this URL to authorize: {url}", file=sys.stderr, flush=True)
+    if open_browser:
+        webbrowser.open(url)
 
 
 def header_bearer(headers: dict[str, str]) -> str | None:
@@ -90,13 +101,16 @@ def build_http_auth(
     # Discover the authorization server first, then bind --client-id to that issuer.
     # Omitting --client-id keeps the SDK default: Dynamic Client Registration.
     steps = PreRegisteredClientSteps(client_id) if client_id else None
-    open_url = None
-    if not open_browser:
+    open_url: Callable[[str], Awaitable[object]] | None
+    if oauth_verbose_logging() and open_browser:
+        # Verbose mode keeps the SDK helper, which prints the full authorize URL.
+        open_url = None
+    else:
 
-        async def _no_browser(url: str) -> None:
-            log.info("Open this URL to authorize: %s", url)
+        async def _open_start(url: str) -> None:
+            await open_oauth_start_url(url, open_browser=open_browser)
 
-        open_url = _no_browser
+        open_url = _open_start
     return BrowserAuth(
         "mcptidy",
         store=store,
@@ -123,7 +137,7 @@ async def connect_spec(
         params = StdioServerParameters(
             command=resolve_stdio_command(spec.command),
             args=spec.args,
-            env=merged_stdio_env(spec.env),
+            env=stdio_env(spec.env),
             cwd=spec.cwd,
         )
         client = Client(params, read_timeout_seconds=timeout)

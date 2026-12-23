@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 import sys
 from typing import Any
 
@@ -60,6 +61,12 @@ def build_parser() -> argparse.ArgumentParser:
         description="Audit MCP tool-list token cost and collapse noisy servers behind two tools.",
     )
     parser.add_argument("--version", action="version", version=f"mcptidy {__version__}")
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Enable debug logging. OAuth may then print the full authorize URL, including state",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     audit = sub.add_parser("audit", help="Measure per-server tool counts and token burn")
@@ -117,16 +124,19 @@ def build_parser() -> argparse.ArgumentParser:
     auth = sub.add_parser("auth", help="Inspect or clear stored OAuth sessions")
     auth_sub = auth.add_subparsers(dest="auth_command", required=True)
     auth_sub.add_parser("status", help="Show stored OAuth targets")
-    logout = auth_sub.add_parser("logout", help="Delete stored OAuth tokens for a target")
+    logout = auth_sub.add_parser(
+        "logout",
+        help="Delete stored OAuth tokens for one target. Other targets stay signed in",
+    )
     logout.add_argument("target", help="Proxy slug, server name, or URL")
 
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    configure_logging()
     parser = build_parser()
     args = parser.parse_args(argv)
+    configure_logging(logging.DEBUG if getattr(args, "verbose", False) else logging.INFO)
     try:
         if args.command == "audit":
             return asyncio.run(_cmd_audit(args))
@@ -275,18 +285,27 @@ def _logout(store: Any, target: str) -> int:
     matched = [item for item in targets if item == target or store.target_url(item) == target]
     if not matched and target in targets:
         matched = [target]
+    urls: set[str] = set()
+    if "://" in target:
+        urls.add(target)
     if not matched:
         # Still drop any target key the user named.
         store.forget_target(target)
+        if urls:
+            store.forget_oauth_for_urls(urls)
         print(f"No stored session matched {target!r}; removed any leftover keychain alias.")
         return 0
     for item in matched:
+        url = store.target_url(item)
+        if url:
+            urls.add(url)
         store.forget_target(item)
         print(f"Logged out {item}.")
-    # Token blobs themselves are keyed by SDK StoreKey hashes. Clear the OAuth
-    # key index so the next proxy run starts a fresh browser login.
-    store.clear_all_oauth()
-    print("Cleared mcptidy OAuth secrets from the OS keychain.")
+    cleared = store.forget_oauth_for_urls(urls)
+    if cleared:
+        print(f"Cleared {len(cleared)} OAuth secret(s) for the matched target.")
+    else:
+        print("No OAuth token blobs matched that target.")
     return 0
 
 

@@ -30,6 +30,36 @@ def _username_for_key(key: Any) -> str:
     return f"oauth:{key}"
 
 
+def _unwrap_secret_value(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    try:
+        envelope = json.loads(raw)
+    except json.JSONDecodeError:
+        return raw
+    if isinstance(envelope, dict) and isinstance(envelope.get("value"), str):
+        return envelope["value"]
+    return raw
+
+
+def _server_url_from_secret(raw: str | None) -> str | None:
+    text = _unwrap_secret_value(raw)
+    if not text:
+        return None
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    context = payload.get("context")
+    if isinstance(context, dict):
+        url = context.get("server_url")
+        if isinstance(url, str) and url:
+            return url
+    return None
+
+
 def oauth_store_lock_path() -> Path:
     return mcptidy_home() / _LOCK_NAME
 
@@ -236,6 +266,38 @@ class KeyringOAuthStore:
             set_secret("oauth-keys", json.dumps(keys))
         else:
             delete_secret("oauth-keys")
+
+    def forget_oauth_for_urls(self, server_urls: set[str]) -> list[str]:
+        """Delete OAuth secrets whose stored context matches one of ``server_urls``."""
+
+        wanted = {url for url in server_urls if url}
+        if not wanted:
+            return []
+        with oauth_store_lock():
+            raw = get_secret("oauth-keys")
+            keys: list[str] = []
+            if raw:
+                try:
+                    loaded = json.loads(raw)
+                except json.JSONDecodeError:
+                    loaded = []
+                if isinstance(loaded, list):
+                    keys = [str(item) for item in loaded]
+            kept: list[str] = []
+            cleared: list[str] = []
+            for key in keys:
+                username = _username_for_key(key)
+                stored_url = _server_url_from_secret(get_secret(username))
+                if stored_url in wanted:
+                    delete_secret(username)
+                    cleared.append(key)
+                else:
+                    kept.append(key)
+            if kept:
+                set_secret("oauth-keys", json.dumps(kept))
+            else:
+                delete_secret("oauth-keys")
+            return cleared
 
     def clear_all_oauth(self) -> list[str]:
         with oauth_store_lock():

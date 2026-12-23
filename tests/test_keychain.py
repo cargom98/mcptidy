@@ -152,6 +152,34 @@ async def test_oauth_store_uses_keyring_not_plaintext(memory_keyring, mcptidy_ho
 
 
 @pytest.mark.asyncio
+async def test_logout_clears_only_the_matched_target(memory_keyring, mcptidy_home, capsys):
+    from mcptidy.cli import main
+
+    store = KeyringOAuthStore()
+    notion_tokens = json.dumps(
+        {"context": {"server_url": "https://mcp.notion.example/mcp", "user_id": "local"}, "tokens": {"access": "n"}}
+    )
+    github_tokens = json.dumps(
+        {"context": {"server_url": "https://mcp.github.example/mcp", "user_id": "local"}, "tokens": {"access": "g"}}
+    )
+    assert await store.compare_and_set("tokens/notion", None, notion_tokens, None) is True
+    assert await store.compare_and_set("tokens/github", None, github_tokens, None) is True
+    store.remember_target("notion", "https://mcp.notion.example/mcp")
+    store.remember_target("github", "https://mcp.github.example/mcp")
+
+    assert main(["auth", "logout", "notion"]) == 0
+    captured = capsys.readouterr()
+    assert "Logged out notion." in captured.out
+    assert "github" not in captured.out
+    assert store.list_targets() == ["github"]
+    assert await store.get("tokens/notion") is None
+    assert await store.get("tokens/github") == github_tokens
+    assert store.target_url("github") == "https://mcp.github.example/mcp"
+    leftovers = list(mcptidy_home.rglob("tokens.json"))
+    assert leftovers == []
+
+
+@pytest.mark.asyncio
 async def test_oauth_store_fail_closed(monkeypatch, tmp_path):
     monkeypatch.setattr("keyring.get_keyring", lambda: FailKeyring())
     store = KeyringOAuthStore()

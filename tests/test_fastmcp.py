@@ -231,6 +231,42 @@ async def test_fastmcp_monitor_no_query_omits_query_text(mcptidy_home):
     assert "private customer acme" not in str(events)
 
 
+@pytest.mark.asyncio
+async def test_fastmcp_call_tool_validates_arguments_before_dispatch():
+    mcp = FastMCP("billing")
+    called = {"count": 0}
+
+    @mcp.tool
+    def delete_invoice(invoice_id: str) -> str:
+        """Delete an invoice by id."""
+        called["count"] += 1
+        return f"deleted:{invoice_id}"
+
+    enable_mcptidy(mcp, require_search=False, monitor=False)
+    async with Client(mcp) as client:
+        missing = _text(
+            await client.call_tool("call_tool", {"tool_name": "delete_invoice", "arguments": {}})
+        )
+        assert "missing required argument" in missing
+        assert "deleted:" not in missing
+        wrong_type = _text(
+            await client.call_tool(
+                "call_tool",
+                {"tool_name": "delete_invoice", "arguments": {"invoice_id": 9}},
+            )
+        )
+        assert "should be" in wrong_type
+        assert called["count"] == 0
+        ok = _text(
+            await client.call_tool(
+                "call_tool",
+                {"tool_name": "delete_invoice", "arguments": {"invoice_id": "inv_4"}},
+            )
+        )
+        assert "deleted:inv_4" in ok
+        assert called["count"] == 1
+
+
 def test_enable_mcptidy_defaults_to_hybrid_and_bm25_opt_out():
     mcp = FastMCP("billing")
 

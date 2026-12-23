@@ -89,7 +89,7 @@ uvx mcptidy auth logout mcp-example-com
 
 Remote MCP URLs must use `https://`. Plain `http://` is accepted only for loopback hosts such as `127.0.0.1`, `localhost`, and `::1`. `file:`, `ftp:`, and other schemes are rejected.
 
-On first OAuth run, `proxy` opens the system browser (authorization code + PKCE, with Dynamic Client Registration when the server supports it). Tokens are stored with `keyring` under service `mcptidy`.
+On first OAuth run, `proxy` opens the system browser (authorization code + PKCE, with Dynamic Client Registration when the server supports it). stderr prints the local start URL. Pass `--verbose` to print the full authorize URL, including `state`. Tokens are stored with `keyring` under service `mcptidy`. `mcptidy auth logout TARGET` deletes only that target's stored OAuth secrets.
 
 ## Before / after `mcp.json`
 
@@ -151,17 +151,17 @@ uvx mcptidy serve --profile default --no-monitor
 
 Older wrapped configs whose `serve` args omit `--monitor` also start recording after upgrade. Pass `--no-monitor` to keep monitoring off.
 
-When monitoring is on, mcptidy appends one JSON line per event under `~/.mcptidy/usage/` (`MCPTIDY_HOME` overrides the directory). Files use user-only permissions on POSIX. A live session snapshot is written beside those files so the dashboard can show which servers are connected.
+When monitoring is on, mcptidy appends one JSON line per event under `~/.mcptidy/usage/` (`MCPTIDY_HOME` overrides the directory). Files use user-only permissions on POSIX. A live session snapshot is written beside those files so the dashboard can show which servers are connected. Usage files older than 14 days are deleted when monitoring records an event or the dashboard starts.
 
 Stored fields:
 
 - connections: server, outcome (`connected`, `failed`, `oauth_required`), duration, tool count
-- `search_tools`: query text (unless `--monitor-no-query`), server filter, result count, latency, search kind
+- `search_tools`: query text (unless `--monitor-no-query`), server filter, result count, latency, search kind. Query text is stored by default and can include sensitive text typed by the model or the user.
 - `call_tool`: server, tool, outcome (`success`, `upstream_error`, `unknown_tool`, `blocked_require_search`, `invalid_arguments`, `server_unavailable`), latency, result size in `tiktoken` `o200k_base` tokens, whether the tool had already been returned by `search_tools`, and read/write/unknown from MCP annotations
 
 Read vs write uses `readOnlyHint` and `destructiveHint` when the upstream tool publishes them. Read-only is read. Not read-only or destructive is write. Tools without those hints stay `unknown`. mcptidy does not guess from tool names.
 
-`mcptidy dashboard [--port N] [--no-browser]` serves a local web UI bound to **127.0.0.1 only**. It answers only loopback `Host` values (`127.0.0.1`, `localhost`, and `[::1]`) for the bound port. The page shows current server status, recent activity, usage reports (calls per server and tool, read/write/unknown split, error rates, latency, search-before-call rate), and analysis findings: searches with no results, tools called without a prior search hit, frequently failing or slow tools, servers that repeatedly fail to connect, and wrapped servers never used. The page updates over server-sent events as new usage lines are appended. Displayed names are escaped in the browser.
+`mcptidy dashboard [--port N] [--no-browser]` serves a local web UI bound to **127.0.0.1 only**. It answers only loopback `Host` values (`127.0.0.1`, `localhost`, and `[::1]`) for the bound port. The page shows current server status, recent activity, usage reports (calls per server and tool, read/write/unknown split, error rates, latency, search-before-call rate), and analysis findings: searches with no results, tools called without a prior search hit, frequently failing or slow tools, servers that repeatedly fail to connect, and wrapped servers never used. Reports use the last 14 days of events, capped at 5,000 lines. The page notes that search queries are stored unless `--monitor-no-query` is set. The page updates over server-sent events as new usage lines are appended. Displayed names are escaped in the browser.
 
 Privacy: monitoring never records tokens, headers, argument values, or result bodies. Result size is a token count only. Recording failures are ignored so the proxy keeps serving `search_tools` and `call_tool`. stdout stays MCP JSON-RPC. OAuth tokens remain in the OS keychain.
 
@@ -181,9 +181,10 @@ Default ranking is **hybrid**. BM25 still uses `snake_case` / `camelCase` splitt
 | `mcptidy serve --profile NAME [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | Stdio proxy used by the rewritten `mcp.json`. Hybrid ranking, search-first mode, and monitoring are on by default. Search-first mode rejects undiscovered `call_tool` names. Monitoring records local usage events. |
 | `mcptidy proxy URL [--client-id ID] [--redirect-port PORT] [--name SLUG] [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | One remote HTTP/OAuth server over stdio. Hybrid ranking, search-first mode, and monitoring are on by default. |
 | `mcptidy dashboard [--port N] [--no-browser]` | Localhost usage dashboard at `http://127.0.0.1:8787/` by default. |
-| `mcptidy auth status` / `mcptidy auth logout TARGET` | Inspect or clear keychain OAuth sessions. |
+| `mcptidy auth status` / `mcptidy auth logout TARGET` | Inspect stored OAuth targets, or delete one target's keychain secrets. Other targets stay signed in. |
+| `mcptidy --verbose` / `-v` | Debug logging. OAuth may then print the full authorize URL, including `state`. |
 
-Token counts use `tiktoken` `o200k_base`. If that encoding cannot be loaded, output labels a `chars/4` fallback.
+Token counts use `tiktoken` `o200k_base`. If that encoding cannot be loaded, output labels a `chars/4` fallback. On a machine without a local tiktoken cache, the first `o200k_base` load may download that encoding. Later runs reuse the cache.
 
 Cursor and Claude Code can already defer tool definitions. The audit still reports the measured `tools/list` size, which is the number that matters for clients that load every tool up front and for hard caps such as VS Code's 128-tool limit.
 
@@ -193,7 +194,9 @@ Cursor and Claude Code can already defer tool definitions. The audit still repor
 - If no secure keyring backend is available, mcptidy fails closed. It does not write `tokens.json` or any other plaintext token file. Fail-closed checks always run; environment variables cannot select a plaintext or null keyring.
 - Concurrent OAuth store updates are serialized with a lock file under the mcptidy home directory. The lock file holds no token data.
 - Wrap profiles, backups, and usage logs are written under `~/.mcptidy/` with user-only permissions on POSIX.
-- Usage monitoring is on by default. Event files never store tokens, headers, argument values, or result bodies. Pass `--no-monitor` to turn recording off.
+- Usage monitoring is on by default. Event files never store tokens, headers, argument values, or result bodies. Search query text is stored unless you pass `--monitor-no-query`. The dashboard shows that query-storage note. Pass `--no-monitor` to turn recording off. Usage files older than 14 days are deleted; the dashboard serves that recent window, capped at 5,000 events.
+- OAuth browser login prints the local start URL. The full authorize URL, including `state`, is printed only with `--verbose`.
+- `mcptidy auth logout TARGET` deletes only that target's OAuth secrets.
 - Static `Authorization: Bearer` headers in `mcp.json` are passed through to the upstream server, along with any other configured headers. Other headers do not disable OAuth: a 401 still starts browser login unless a bearer token is configured.
 - `mcptidy proxy --client-id` uses that pre-registered client with the authorization server issuer discovered for the MCP URL. Without `--client-id`, login still uses Dynamic Client Registration.
 - Collapsing `tools/list` changes discovery, not authorization. Search-first mode is on by default, so `call_tool` rejects tools this session has not discovered via `search_tools`. Pass `--no-require-search` to allow direct calls by name. Keep real access control on the upstream server.
@@ -222,7 +225,7 @@ mcp.run()
 
 Install the extra with `pip install 'mcptidy[fastmcp]'`. `enable_mcptidy` subclasses FastMCP's `BaseSearchTransform` and uses mcptidy's default hybrid ranking (BM25 fused with the bundled potion-base-4M model) and compact result lines. Pass `mode="bm25"` to opt out. It composes with `fastmcp-apikey-oauth`: authentication stays on `FastMCP(auth=...)`, discovery stays on the transform. mcptidy does not import or depend on `fastmcp-apikey-oauth`.
 
-`enable_mcptidy(mcp)` applies the same search-first rule by default and appends it to the server instructions. Tools passed as `always_visible` stay callable without a search. Pass `require_search=False` to opt out.
+`enable_mcptidy(mcp)` applies the same search-first rule by default and appends it to the server instructions. Tools passed as `always_visible` stay callable without a search. Pass `require_search=False` to opt out. `call_tool` also runs the same argument schema checks as the stdio proxy before dispatch.
 
 `enable_mcptidy(mcp)` also records the same local usage events by default. Pass `monitor=False` to opt out. `monitor_no_query=True` keeps monitoring on and omits search query text.
 

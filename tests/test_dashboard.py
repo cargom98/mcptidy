@@ -112,6 +112,8 @@ def test_dashboard_binds_localhost_and_serves_endpoints(mcptidy_home):
         assert "mcptidy usage" in html
         assert "textContent" in html
         assert "innerHTML" not in html
+        assert "Search queries are stored by default" in html
+        assert "--monitor-no-query" in html
 
         status, content_type, raw = _get(f"http://127.0.0.1:{port}/api/status")
         assert status == 200
@@ -257,3 +259,38 @@ def test_snapshot_helpers_read_usage_files(mcptidy_home):
     assert path.is_file()
     assert usage_dir().is_dir()
     assert Path(data["status"]["usage_dir"]) == usage_dir()
+    assert data["window"]["days"] == 14
+    assert data["status"]["window_limit"] == 5000
+
+
+def test_dashboard_serves_recent_window_and_prunes_old_files(mcptidy_home):
+    from datetime import timedelta
+
+    from mcptidy.dashboard import load_events
+    from mcptidy.limits import DASHBOARD_EVENT_LIMIT
+    from mcptidy.monitor import prune_usage_files
+    from mcptidy.paths import ensure_private_dir, usage_dir
+
+    ensure_private_dir(usage_dir())
+    old_day = (datetime.now(UTC) - timedelta(days=20)).strftime("%Y-%m-%d")
+    old_path = usage_dir() / f"events-{old_day}.jsonl"
+    old_path.write_text(
+        json.dumps({"ts": f"{old_day}T00:00:00+00:00", "type": "search", "query": "ancient-query"}) + "\n",
+        encoding="utf-8",
+    )
+    recent = []
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
+    today_path = usage_dir() / f"events-{today}.jsonl"
+    for index in range(DASHBOARD_EVENT_LIMIT + 25):
+        recent.append(json.dumps({"ts": f"{today}T00:00:00.{index:04d}+00:00", "type": "call", "tool": f"t{index}"}))
+    today_path.write_text("\n".join(recent) + "\n", encoding="utf-8")
+
+    window = load_events(limit=DASHBOARD_EVENT_LIMIT)
+    assert len(window) == DASHBOARD_EVENT_LIMIT
+    assert all(item.get("query") != "ancient-query" for item in window)
+    assert window[-1]["tool"] == f"t{DASHBOARD_EVENT_LIMIT + 24}"
+
+    removed = prune_usage_files()
+    assert old_path in removed
+    assert not old_path.exists()
+    assert today_path.is_file()

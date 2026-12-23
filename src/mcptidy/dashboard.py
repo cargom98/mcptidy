@@ -8,13 +8,15 @@ import threading
 import time
 import webbrowser
 from collections import Counter, defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from mcptidy.limits import DASHBOARD_EVENT_LIMIT, USAGE_RETENTION_DAYS
 from mcptidy.log import get_logger
+from mcptidy.monitor import event_file_day, prune_usage_files
 from mcptidy.paths import profiles_dir, usage_dir, usage_live_dir
 
 log = get_logger("mcptidy.dashboard")
@@ -49,12 +51,27 @@ def _parse_ts(value: str | None) -> datetime | None:
     return parsed
 
 
-def load_events(limit: int | None = None) -> list[dict[str, Any]]:
+def _within_retention(path: Path, *, now: datetime, retention_days: int) -> bool:
+    day = event_file_day(path)
+    if day is None:
+        return True
+    cutoff = now.date() - timedelta(days=max(1, retention_days) - 1)
+    return day >= cutoff
+
+
+def load_events(
+    limit: int | None = None,
+    *,
+    retention_days: int | None = USAGE_RETENTION_DAYS,
+) -> list[dict[str, Any]]:
     directory = usage_dir()
     if not directory.is_dir():
         return []
+    now = datetime.now(UTC)
     events: list[dict[str, Any]] = []
     for path in sorted(directory.glob("events-*.jsonl")):
+        if retention_days is not None and not _within_retention(path, now=now, retention_days=retention_days):
+            continue
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
         except OSError:
@@ -73,6 +90,12 @@ def load_events(limit: int | None = None) -> list[dict[str, Any]]:
     if limit is not None:
         return events[-limit:]
     return events
+
+
+def dashboard_events() -> list[dict[str, Any]]:
+    """Return the recent usage window the dashboard serves by default."""
+
+    return load_events(limit=DASHBOARD_EVENT_LIMIT, retention_days=USAGE_RETENTION_DAYS)
 
 
 def _pid_alive(pid: int) -> bool:
@@ -156,7 +179,7 @@ def _percentile(values: list[int], pct: float) -> int | None:
 
 
 def build_status(events: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    events = events if events is not None else load_events()
+    events = events if events is not None else dashboard_events()
     sessions = load_live_sessions()
     servers: dict[str, dict[str, Any]] = {}
     for session in sessions:
@@ -195,11 +218,13 @@ def build_status(events: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         "recent": recent,
         "event_count": len(events),
         "usage_dir": str(usage_dir()),
+        "window_days": USAGE_RETENTION_DAYS,
+        "window_limit": DASHBOARD_EVENT_LIMIT,
     }
 
 
 def build_report(events: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    events = events if events is not None else load_events()
+    events = events if events is not None else dashboard_events()
     calls = [event for event in events if event.get("type") == "call"]
     searches = [event for event in events if event.get("type") == "search"]
     connections = [event for event in events if event.get("type") == "connection"]
@@ -293,7 +318,7 @@ def build_report(events: list[dict[str, Any]] | None = None) -> dict[str, Any]:
 
 
 def build_analysis(events: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    events = events if events is not None else load_events()
+    events = events if events is not None else dashboard_events()
     report = build_report(events)
     empty_searches = [
         {
@@ -363,11 +388,16 @@ def build_analysis(events: list[dict[str, Any]] | None = None) -> dict[str, Any]
 
 
 def snapshot() -> dict[str, Any]:
-    events = load_events()
+    events = dashboard_events()
     return {
         "status": build_status(events),
         "report": build_report(events),
         "analysis": build_analysis(events),
+        "window": {
+            "days": USAGE_RETENTION_DAYS,
+            "limit": DASHBOARD_EVENT_LIMIT,
+            "event_count": len(events),
+        },
     }
 
 
@@ -539,6 +569,10 @@ class LocalDashboardServer(ThreadingHTTPServer):
 
 
 def serve_dashboard(*, port: int = DEFAULT_PORT, open_browser: bool = True) -> LocalDashboardServer:
+    try:
+        prune_usage_files()
+    except OSError as exc:
+        log.debug("dashboard could not prune old usage files (%s)", exc)
     httpd = LocalDashboardServer(port)
     host, bound_port = httpd.server_address[:2]
     url = f"http://{host}:{bound_port}/"
