@@ -19,6 +19,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - CI and release builds install from the universal hashed lockfile `requirements/ci.txt`. GitHub Actions are pinned to commit SHAs, and CI runs with `permissions: contents: read`.
 - PyPI publishing runs only from a published GitHub Release. `workflow_dispatch` can still publish to TestPyPI.
 - CI audits the locked dependency set with `pip-audit`.
+- Bundled potion-base-4M files are marked `-text` in `.gitattributes` so Windows checkouts keep the pinned SHA-256 bytes.
 
 ### Fixed
 

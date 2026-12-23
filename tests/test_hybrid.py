@@ -116,6 +116,8 @@ def test_bundled_model_files_are_present_and_pinned():
         digest = hashlib.sha256((model_dir / name).read_bytes()).hexdigest()
         assert digest == expected
         assert f"{name}: {expected}" in revision
+    # Git must not rewrite tokenizer.json to CRLF; that changes the pinned digest.
+    assert b"\r\n" not in (model_dir / "tokenizer.json").read_bytes()
 
 
 @pytest.mark.asyncio
