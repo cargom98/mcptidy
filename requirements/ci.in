@@ -1,0 +1,6 @@
+# Hashed lock input for CI and release builds.
+# End-user installs still resolve the version ranges in pyproject.toml.
+# The compiled lockfile is requirements/ci.txt and covers Linux, macOS, and Windows.
+#
+# Regenerate from the repo root:
+#   uv pip compile pyproject.toml --extra dev --universal --generate-hashes --python-version 3.11 -o requirements/ci.txt

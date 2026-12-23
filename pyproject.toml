@@ -51,6 +51,8 @@ dev = [
     "build>=1.2",
     "twine>=5",
     "ruff>=0.8",
+    "hatchling>=1.25",
+    "pip-audit>=2.7",
 ]
 
 [project.urls]

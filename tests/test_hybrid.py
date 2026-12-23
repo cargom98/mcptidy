@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hashlib
+import shutil
 import socket
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -9,11 +12,14 @@ from mcptidy.catalog import IndexedTool
 from mcptidy.cli import build_parser, main
 from mcptidy.embeddings import (
     POTION_MODEL_REVISION,
+    POTION_MODEL_SHA256,
     HashingEmbedder,
+    ModelIntegrityError,
     PotionEmbedder,
     bundled_model_dir,
     default_embedder,
     reset_potion_model_cache,
+    verify_bundled_model,
 )
 from mcptidy.runtime import ProxyRuntime
 from mcptidy.search import SearchEngine
@@ -89,6 +95,12 @@ def test_runtime_defaults_to_hybrid_and_bm25_opt_out():
     assert bm25.engine.embedder is None
 
 
+def _copy_bundled_model(tmp_path: Path) -> Path:
+    dest = tmp_path / "potion-base-4M"
+    shutil.copytree(bundled_model_dir(), dest)
+    return dest
+
+
 def test_bundled_model_files_are_present_and_pinned():
     model_dir = bundled_model_dir()
     assert (model_dir / "config.json").is_file()
@@ -99,6 +111,13 @@ def test_bundled_model_files_are_present_and_pinned():
     license_text = (model_dir / "LICENSE").read_text(encoding="utf-8")
     assert "MIT License" in license_text
     assert "potion-base-4M" in license_text
+    verify_bundled_model(model_dir)
+    for name, expected in POTION_MODEL_SHA256.items():
+        digest = hashlib.sha256((model_dir / name).read_bytes()).hexdigest()
+        assert digest == expected
+        assert f"{name}: {expected}" in revision
+    # Git must not rewrite tokenizer.json to CRLF; that changes the pinned digest.
+    assert b"\r\n" not in (model_dir / "tokenizer.json").read_bytes()
 
 
 @pytest.mark.asyncio
@@ -141,6 +160,70 @@ async def test_bm25_opt_out_does_not_load_embedder():
     assert engine.embedder is None
     assert engine.mode == "bm25"
     assert hits[0].name == "delete_invoice"
+
+
+def test_tampered_model_hash_is_rejected(tmp_path):
+    model_dir = _copy_bundled_model(tmp_path)
+    config = model_dir / "config.json"
+    config.write_bytes(config.read_bytes() + b"\n")
+    with pytest.raises(ModelIntegrityError, match="failed integrity check"):
+        verify_bundled_model(model_dir)
+
+
+@pytest.mark.asyncio
+async def test_hash_mismatch_falls_back_to_bm25(monkeypatch, caplog, tmp_path):
+    reset_potion_model_cache()
+    model_dir = _copy_bundled_model(tmp_path)
+    weights = model_dir / "model.safetensors"
+    data = bytearray(weights.read_bytes())
+    data[0] ^= 0xFF
+    weights.write_bytes(data)
+
+    @contextmanager
+    def _tampered_as_file(_resource):
+        yield model_dir
+
+    monkeypatch.setattr("mcptidy.embeddings.as_file", _tampered_as_file)
+    engine = SearchEngine()
+    engine.build(_tools())
+    with caplog.at_level("WARNING", logger="mcptidy.search"):
+        hits = await engine.search("delete_invoice", limit=3)
+    assert engine.mode == "bm25"
+    assert engine.embedder is None
+    assert hits[0].name == "delete_invoice"
+    assert any("falling back to BM25" in record.message for record in caplog.records)
+    assert any("integrity check" in record.message for record in caplog.records)
+
+
+def test_hash_mismatch_falls_back_in_proxy(monkeypatch, caplog, tmp_path):
+    reset_potion_model_cache()
+    model_dir = _copy_bundled_model(tmp_path)
+    tokenizer = model_dir / "tokenizer.json"
+    tokenizer.write_bytes(tokenizer.read_bytes() + b" ")
+
+    @contextmanager
+    def _tampered_as_file(_resource):
+        yield model_dir
+
+    monkeypatch.setattr("mcptidy.embeddings.as_file", _tampered_as_file)
+    with caplog.at_level("WARNING", logger="mcptidy.runtime"):
+        runtime = ProxyRuntime({})
+    assert runtime.mode == "bm25"
+    assert runtime.engine.mode == "bm25"
+    assert any("falling back to BM25" in record.message for record in caplog.records)
+    assert any("integrity check" in record.message for record in caplog.records)
+
+
+@pytest.mark.asyncio
+async def test_matching_hashes_keep_hybrid_search():
+    reset_potion_model_cache()
+    verify_bundled_model(bundled_model_dir())
+    engine = SearchEngine()
+    engine.build(_tools())
+    hits = await engine.search("write file", limit=3)
+    assert engine.mode == "hybrid"
+    assert isinstance(engine.embedder, PotionEmbedder)
+    assert hits[0].name == "write_file"
 
 
 @pytest.mark.asyncio

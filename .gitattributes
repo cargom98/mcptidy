@@ -1,0 +1,3 @@
+# Bundled model SHA-256 checks hash the exact file bytes. Keep Git from
+# rewriting line endings on Windows checkouts.
+src/mcptidy/models/potion-base-4M/** -text

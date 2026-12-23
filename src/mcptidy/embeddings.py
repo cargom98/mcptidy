@@ -20,8 +20,19 @@ from mcptidy.search import split_identifier
 POTION_MODEL_NAME = "minishlab/potion-base-4M"
 POTION_MODEL_REVISION = "9b3cff412d30be9ae8603fe10224c224f3401869"
 POTION_MODEL_FILES = ("config.json", "tokenizer.json", "model.safetensors")
+# SHA-256 digests pinned in source. REVISION records the same values; both must match.
+POTION_MODEL_SHA256 = {
+    "config.json": "90a28f209637bea10a440b69c1b41b72a24c4cb7d378030172f89c671c254c80",
+    "tokenizer.json": "e67e803f624fb4d67dea1c730d06e1067e1b14d830e2c2202569e3ef0f70bb50",
+    "model.safetensors": "8a7140edd17ffab30ddcff1135eda127df57abfae856203dbd7b3d061295c31a",
+}
 
 _POTION_MODEL: Any = None
+_HASH_CHUNK = 1024 * 1024
+
+
+class ModelIntegrityError(RuntimeError):
+    """Raised when bundled potion-base-4M files fail the SHA-256 check."""
 
 
 class HashingEmbedder:
@@ -86,6 +97,61 @@ def _require_bundled_files(model_dir: Path) -> None:
         )
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(_HASH_CHUNK), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _revision_file_hashes(revision_text: str) -> dict[str, str]:
+    hashes: dict[str, str] = {}
+    in_files = False
+    for raw in revision_text.splitlines():
+        line = raw.strip()
+        if line == "files:":
+            in_files = True
+            continue
+        if not in_files or not line or line.startswith("#") or ":" not in line:
+            continue
+        name, value = line.split(":", 1)
+        hashes[name.strip()] = value.strip()
+    return hashes
+
+
+def verify_bundled_model(model_dir: Path) -> None:
+    """Check bundled model files against the pinned SHA-256 digests.
+
+    Raises ``FileNotFoundError`` if a required file is missing and
+    ``ModelIntegrityError`` if a digest or the ``REVISION`` pin does not match.
+    """
+
+    _require_bundled_files(model_dir)
+    problems: list[str] = []
+    for name, expected in POTION_MODEL_SHA256.items():
+        actual = _sha256_file(model_dir / name)
+        if actual != expected:
+            problems.append(f"{name} sha256 {actual} != {expected}")
+
+    revision_path = model_dir / "REVISION"
+    if not revision_path.is_file():
+        problems.append("REVISION is missing")
+    else:
+        revision_text = revision_path.read_text(encoding="utf-8")
+        if f"revision: {POTION_MODEL_REVISION}" not in revision_text:
+            problems.append("REVISION pin does not match the packaged revision")
+        recorded = _revision_file_hashes(revision_text)
+        for name, expected in POTION_MODEL_SHA256.items():
+            if recorded.get(name) != expected:
+                problems.append(f"REVISION hash for {name} does not match the pinned digest")
+
+    if problems:
+        raise ModelIntegrityError(
+            f"bundled {POTION_MODEL_NAME} failed integrity check: " + "; ".join(problems)
+        )
+
+
 def load_potion_model() -> Any:
     """Load the bundled StaticModel from package data. Never downloads."""
 
@@ -96,7 +162,7 @@ def load_potion_model() -> Any:
     resource = files("mcptidy").joinpath("models/potion-base-4M")
     with as_file(resource) as model_dir:
         path = Path(model_dir)
-        _require_bundled_files(path)
+        verify_bundled_model(path)
         from model2vec import StaticModel
 
         # Local directory + force_download=False: from_pretrained must not
