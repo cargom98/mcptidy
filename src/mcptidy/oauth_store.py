@@ -46,23 +46,35 @@ def _open_lock_file(path: Path) -> int:
     return fd
 
 
+def _ensure_windows_lock_byte(fd: int) -> None:
+    """Create the one-byte lock region after this process already holds the lock."""
+
+    if os.fstat(fd).st_size >= 1:
+        return
+    os.lseek(fd, 0, os.SEEK_SET)
+    os.write(fd, b"\0")
+    os.lseek(fd, 0, os.SEEK_SET)
+
+
 def _acquire_os_lock(fd: int) -> None:
     deadline = time.monotonic() + _LOCK_TIMEOUT_S
     if sys.platform == "win32":
         import msvcrt
 
-        # Byte-range locks need a one-byte region; the lock file holds no secrets.
-        if os.fstat(fd).st_size < 1:
-            os.write(fd, b"\0")
+        # Windows byte-range locks are mandatory. Lock first, then write the
+        # dummy byte; writing byte 0 while another process holds the lock
+        # raises PermissionError instead of waiting.
         while True:
             os.lseek(fd, 0, os.SEEK_SET)
             try:
                 msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
-                return
+                break
             except OSError:
                 if time.monotonic() >= deadline:
                     raise TimeoutError("timed out waiting for the OAuth store lock") from None
                 time.sleep(_LOCK_RETRY_S)
+        _ensure_windows_lock_byte(fd)
+        return
     import fcntl
 
     while True:
