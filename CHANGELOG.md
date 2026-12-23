@@ -7,6 +7,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- `wrap` and `unwrap` rewrite `mcp.json` atomically (same-directory temp file, `fsync`, `os.replace`) and set user-only permissions (`0600` on POSIX, a user-only ACL on Windows). Profiles and backups use the same write path. `MCPTIDY_HOME` itself is tightened to `0700` or a user-only ACL.
+- `wrap` and `unwrap` refuse to follow a symlinked config unless the resolved path is passed explicitly.
+- `unwrap` restores from the profile's stored `original` object and reads `backup_path` only when that object is missing and the path resolves inside the backups directory.
+- Backup filenames include a unique suffix so two wraps in the same UTC second cannot collide.
+
 ## [0.3.1] - 2026-12-23
 
 ### Added

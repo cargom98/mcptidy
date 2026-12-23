@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 CLIENTS = ("cursor", "vscode", "claude", "kiro", "windsurf")
@@ -109,23 +110,267 @@ def detect_config_path(client: str | None = None) -> tuple[str | None, Path]:
     )
 
 
+def refuse_symlink(path: Path, *, what: str = "path") -> None:
+    """Raise if ``path`` is a symlink. Callers must pass the resolved path to proceed."""
+
+    if path.is_symlink():
+        try:
+            resolved = path.resolve()
+        except OSError:
+            resolved = path
+        raise RuntimeError(
+            f"Refusing to follow symlinked {what} {path}. Pass the resolved path {resolved} instead."
+        )
+
+
+def path_is_under(path: Path, directory: Path) -> bool:
+    """Return True if ``path`` resolves to ``directory`` or a descendant of it."""
+
+    try:
+        path.resolve().relative_to(directory.resolve())
+    except (ValueError, OSError):
+        return False
+    return True
+
+
 def ensure_private_dir(path: Path) -> None:
     path.mkdir(parents=True, exist_ok=True)
-    if os.name != "nt":
-        os.chmod(path, 0o700)
+    _restrict_private_dir(path)
+    home = mcptidy_home()
+    if path_is_under(path, home) and not _same_path(path, home):
+        home.mkdir(parents=True, exist_ok=True)
+        _restrict_private_dir(home)
 
 
 def write_private_file(path: Path, text: str) -> None:
     ensure_private_dir(path.parent)
-    path.write_text(text, encoding="utf-8")
-    if os.name != "nt":
-        os.chmod(path, 0o600)
+    atomic_write_file(path, text, private=True)
+
+
+def write_config_file(path: Path, text: str) -> None:
+    """Atomically rewrite an MCP config with user-only permissions. Do not follow symlinks."""
+
+    refuse_symlink(path, what="config")
+    atomic_write_file(path, text, private=True)
 
 
 def append_private_line(path: Path, line: str) -> None:
+    refuse_symlink(path, what="file")
     ensure_private_dir(path.parent)
     payload = line if line.endswith("\n") else line + "\n"
-    with path.open("a", encoding="utf-8") as handle:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
+    if hasattr(os, "O_CLOEXEC"):
+        flags |= os.O_CLOEXEC
+    if hasattr(os, "O_BINARY"):
+        flags |= os.O_BINARY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    fd = os.open(path, flags, 0o600)
+    try:
+        handle = os.fdopen(fd, "a", encoding="utf-8")
+    except Exception:
+        os.close(fd)
+        raise
+    with handle:
         handle.write(payload)
-    if os.name != "nt":
-        os.chmod(path, 0o600)
+        handle.flush()
+        os.fsync(handle.fileno())
+    _restrict_private_file(path)
+
+
+def atomic_write_file(path: Path, text: str, *, private: bool = True) -> None:
+    """Write ``text`` via a same-directory temp file, fsync, then ``os.replace``."""
+
+    refuse_symlink(path, what="file")
+    parent = path.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=parent)
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if private:
+            _restrict_private_file(tmp_path)
+        os.replace(tmp_path, path)
+        if private:
+            _restrict_private_file(path)
+        _fsync_dir(parent)
+    except Exception:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
+def _same_path(left: Path, right: Path) -> bool:
+    try:
+        return left.resolve() == right.resolve()
+    except OSError:
+        return left == right
+
+
+def _restrict_private_dir(path: Path) -> None:
+    if os.name == "nt":
+        _restrict_windows_acl(path, directory=True)
+        return
+    os.chmod(path, 0o700)
+
+
+def _restrict_private_file(path: Path) -> None:
+    if os.name == "nt":
+        _restrict_windows_acl(path, directory=False)
+        return
+    os.chmod(path, 0o600)
+
+
+def _fsync_dir(path: Path) -> None:
+    if os.name == "nt":
+        return
+    flags = os.O_RDONLY
+    if hasattr(os, "O_DIRECTORY"):
+        flags |= os.O_DIRECTORY
+    if hasattr(os, "O_CLOEXEC"):
+        flags |= os.O_CLOEXEC
+    try:
+        fd = os.open(path, flags)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
+def _restrict_windows_acl(path: Path, *, directory: bool) -> None:
+    """Replace the DACL with a protected user-only ACE. Fail closed on error."""
+
+    import ctypes
+    from ctypes import wintypes
+
+    sid = _windows_current_user_sid()
+    sddl = f"D:P(A;OICI;FA;;;{sid})" if directory else f"D:P(A;;FA;;;{sid})"
+
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    convert = advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW
+    convert.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    convert.restype = wintypes.BOOL
+
+    get_dacl = advapi32.GetSecurityDescriptorDacl
+    get_dacl.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(wintypes.BOOL),
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(wintypes.BOOL),
+    ]
+    get_dacl.restype = wintypes.BOOL
+
+    set_named = advapi32.SetNamedSecurityInfoW
+    set_named.argtypes = [
+        wintypes.LPWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+    ]
+    set_named.restype = wintypes.DWORD
+
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
+
+    descriptor = ctypes.c_void_p()
+    if not convert(sddl, 1, ctypes.byref(descriptor), None):
+        raise OSError(ctypes.get_last_error(), f"Could not build a user-only ACL for {path}")
+    try:
+        present = wintypes.BOOL()
+        defaulted = wintypes.BOOL()
+        dacl = ctypes.c_void_p()
+        if not get_dacl(descriptor, ctypes.byref(present), ctypes.byref(dacl), ctypes.byref(defaulted)):
+            raise OSError(ctypes.get_last_error(), f"Could not read the user-only ACL for {path}")
+        if not present:
+            raise OSError(f"User-only ACL for {path} is missing a DACL")
+        # SE_FILE_OBJECT=1, DACL_SECURITY_INFORMATION=0x4, PROTECTED_DACL_SECURITY_INFORMATION=0x80000000
+        status = set_named(str(path), 1, 0x80000004, None, None, dacl, None)
+        if status != 0:
+            raise OSError(status, f"Could not apply a user-only ACL to {path}")
+    finally:
+        if descriptor:
+            kernel32.LocalFree(descriptor)
+
+
+def _windows_current_user_sid() -> str:
+    import ctypes
+    from ctypes import wintypes
+
+    token_query = 0x0008
+    token_user = 1
+
+    class SidAndAttributes(ctypes.Structure):
+        _fields_ = [("Sid", ctypes.c_void_p), ("Attributes", wintypes.DWORD)]
+
+    class TokenUser(ctypes.Structure):
+        _fields_ = [("User", SidAndAttributes)]
+
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
+
+    open_token = advapi32.OpenProcessToken
+    open_token.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+    open_token.restype = wintypes.BOOL
+
+    get_info = advapi32.GetTokenInformation
+    get_info.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    get_info.restype = wintypes.BOOL
+
+    convert_sid = advapi32.ConvertSidToStringSidW
+    convert_sid.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR)]
+    convert_sid.restype = wintypes.BOOL
+
+    token = wintypes.HANDLE()
+    if not open_token(kernel32.GetCurrentProcess(), token_query, ctypes.byref(token)):
+        raise OSError(ctypes.get_last_error(), "Could not open the current process token")
+    try:
+        needed = wintypes.DWORD(0)
+        get_info(token, token_user, None, 0, ctypes.byref(needed))
+        if needed.value == 0:
+            raise OSError(ctypes.get_last_error(), "Could not size the current user token")
+        buffer = ctypes.create_string_buffer(needed.value)
+        if not get_info(token, token_user, buffer, needed.value, ctypes.byref(needed)):
+            raise OSError(ctypes.get_last_error(), "Could not read the current user SID")
+        user = ctypes.cast(buffer, ctypes.POINTER(TokenUser)).contents
+        sid_str = wintypes.LPWSTR()
+        if not convert_sid(user.User.Sid, ctypes.byref(sid_str)):
+            raise OSError(ctypes.get_last_error(), "Could not stringify the current user SID")
+        try:
+            if not sid_str.value:
+                raise OSError("Current user SID is empty")
+            return sid_str.value
+        finally:
+            kernel32.LocalFree(sid_str)
+    finally:
+        kernel32.CloseHandle(token)

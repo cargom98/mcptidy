@@ -4,12 +4,20 @@ from __future__ import annotations
 
 import difflib
 import json
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from mcptidy.config import McpConfig, is_mcptidy_entry, load_config, resolve_config
-from mcptidy.paths import backups_dir, profile_path, write_private_file
+from mcptidy.paths import (
+    backups_dir,
+    path_is_under,
+    profile_path,
+    refuse_symlink,
+    write_config_file,
+    write_private_file,
+)
 from mcptidy.tokens import count_payload_tokens
 
 DEFAULT_MIN_TOOLS = 15
@@ -141,9 +149,34 @@ def load_profile(profile: str) -> dict[str, Any]:
 
 def backup_config(config: McpConfig) -> Path:
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    dest = backups_dir() / f"{stamp}-{config.path.name}"
+    unique = uuid.uuid4().hex[:8]
+    dest = backups_dir() / f"{stamp}-{unique}-{config.path.name}"
     write_private_file(dest, config.path.read_text(encoding="utf-8"))
     return dest
+
+
+def confined_backup_path(raw: Any) -> Path | None:
+    """Return the backup file only when it resolves inside ``backups_dir()``."""
+
+    if not raw:
+        return None
+    candidate = Path(str(raw)).expanduser()
+    if candidate.is_symlink() or not path_is_under(candidate, backups_dir()):
+        return None
+    try:
+        resolved = candidate.resolve()
+    except OSError:
+        return None
+    if not resolved.is_file() or resolved.is_symlink():
+        return None
+    if not path_is_under(resolved, backups_dir()):
+        return None
+    return resolved
+
+
+def _require_config_path(path: Path) -> Path:
+    refuse_symlink(path, what="config")
+    return path
 
 
 async def count_tools_for_wrap(config: McpConfig) -> dict[str, int]:
@@ -178,6 +211,7 @@ async def wrap_config(
     mode: str = DEFAULT_SEARCH_MODE,
 ) -> dict[str, Any]:
     config = resolve_config(config_path, client)
+    _require_config_path(config.path)
     if any(is_mcptidy_entry(name, spec) for name, spec in config.servers.items()):
         raise RuntimeError("This config already contains an mcptidy entry. Run unwrap first.")
     counts = tool_counts
@@ -233,7 +267,7 @@ async def wrap_config(
         "mode": search_mode,
     }
     save_profile(profile, payload)
-    config.path.write_text(after, encoding="utf-8")
+    write_config_file(config.path, after)
     result["backup_path"] = str(backup)
     result["profile_path"] = str(profile_path(profile))
     return result
@@ -247,10 +281,10 @@ def unwrap_config(
 ) -> dict[str, Any]:
     payload = load_profile(profile)
     original = payload.get("original")
+    backup_file = confined_backup_path(payload.get("backup_path"))
     if not isinstance(original, dict):
-        backup = payload.get("backup_path")
-        if backup and Path(backup).is_file():
-            original = json.loads(Path(backup).read_text(encoding="utf-8"))
+        if backup_file is not None:
+            original = json.loads(backup_file.read_text(encoding="utf-8"))
         else:
             raise RuntimeError("Profile is missing the original config and backup")
     target = Path(config_path).expanduser() if config_path else Path(payload["config_path"])
@@ -258,12 +292,10 @@ def unwrap_config(
         # Fall back to detecting a current config if the original path moved.
         current = resolve_config(None, client)
         target = current.path
-    backup = payload.get("backup_path")
-    if backup and Path(backup).is_file() and config_path is None:
-        restored = Path(backup).read_text(encoding="utf-8")
-    else:
-        restored = json.dumps(original, indent=2, ensure_ascii=False) + "\n"
-    target.write_text(restored, encoding="utf-8")
+    _require_config_path(target)
+    # Prefer the profile's stored original object over backup file contents.
+    restored = json.dumps(original, indent=2, ensure_ascii=False) + "\n"
+    write_config_file(target, restored)
     # Confirm the mcptidy entry is gone.
     loaded = load_config(target)
     if "mcptidy" in loaded.servers:
@@ -271,7 +303,7 @@ def unwrap_config(
         servers = dict(data.get(loaded.servers_key) or {})
         servers.pop("mcptidy", None)
         data[loaded.servers_key] = servers
-        target.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        write_config_file(target, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     return {
         "config": str(target),
         "profile": profile,
