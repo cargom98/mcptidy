@@ -6,9 +6,9 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 from mcptidy.paths import detect_config_path
+from mcptidy.urls import validate_mcp_http_url
 
 SERVER_MAP_KEYS = ("mcpServers", "servers")
 
@@ -58,14 +58,16 @@ def parse_server(name: str, raw: Any) -> ServerSpec:
     if url:
         if not transport:
             transport = "http"
-        parsed = urlparse(str(url))
-        if parsed.scheme not in {"http", "https"}:
-            raise ValueError(f"Server {name!r} has unsupported URL {url!r}")
+        sanitized = validate_mcp_http_url(str(url), server_name=name)
+        cleaned = dict(raw)
+        for key in ("url", "serverUrl", "uri"):
+            if key in cleaned and cleaned[key]:
+                cleaned[key] = sanitized
         return ServerSpec(
             name=name,
-            raw=dict(raw),
+            raw=cleaned,
             transport=transport if transport else "http",
-            url=str(url),
+            url=sanitized,
             headers=headers,
         )
     if not command:

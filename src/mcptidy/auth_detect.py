@@ -170,6 +170,19 @@ async def probe_http_auth_challenge(
 
     import httpx
 
+    from mcptidy.urls import (
+        MAX_PROBE_REDIRECTS,
+        is_redirect_status,
+        probe_redirect_target,
+        redirect_keeps_method,
+        validate_mcp_http_url,
+    )
+
+    try:
+        current = validate_mcp_http_url(url)
+    except ValueError:
+        return False
+    configured = current
     request_headers = {
         "accept": "application/json, text/event-stream",
         "content-type": "application/json",
@@ -177,13 +190,23 @@ async def probe_http_auth_challenge(
     if headers:
         request_headers.update(headers)
     try:
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
-            response = await client.post(url, headers=request_headers, json=_PROBE_PAYLOAD)
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+            for _ in range(MAX_PROBE_REDIRECTS + 1):
+                response = await client.post(current, headers=request_headers, json=_PROBE_PAYLOAD)
+                if not is_redirect_status(response.status_code):
+                    return response_requires_auth(response.status_code, response.headers, response.content)
+                if not redirect_keeps_method(response.status_code):
+                    return False
+                location = response.headers.get("location") or response.headers.get("Location")
+                nxt = probe_redirect_target(current, location or "", configured_url=configured)
+                if nxt is None:
+                    return False
+                current = nxt
     except httpx.HTTPError:
         return False
     except OSError:
         return False
-    return response_requires_auth(response.status_code, response.headers, response.content)
+    return False
 
 
 async def http_auth_challenge(

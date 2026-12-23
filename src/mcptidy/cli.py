@@ -211,11 +211,11 @@ async def _cmd_serve(args: argparse.Namespace) -> int:
 
 
 async def _cmd_proxy(args: argparse.Namespace) -> int:
-    from mcptidy.config import ServerSpec
+    from mcptidy.config import parse_server
     from mcptidy.runtime import ProxyRuntime, run_stdio
 
     slug = args.slug or _slug_from_url(args.url)
-    spec = ServerSpec(name=slug, raw={"url": args.url}, transport="http", url=args.url)
+    spec = parse_server(slug, {"url": args.url})
     runtime = ProxyRuntime(
         {slug: spec},
         mode=args.mode,
