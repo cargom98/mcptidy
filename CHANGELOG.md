@@ -7,12 +7,21 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-23
+
+### Added
+
+- README section "Updating" explains how to refresh a cached `uvx` copy, upgrade `uv tool install` and pip installs, then fully restart the MCP client ([#10](https://github.com/cargom98/mcptidy/pull/10)).
+
+### Changed
+
+- **Behavior change:** fail-closed OS keychain checks always run. `MCPTIDY_ALLOW_INSECURE_KEYRING` no longer skips backend validation, including when a wrapped server or other process sets it ([#20](https://github.com/cargom98/mcptidy/pull/20)).
+
 ### Fixed
 
-- The localhost dashboard now rejects requests whose `Host` header is not `127.0.0.1`, `localhost`, or `[::1]` for the bound port. That blocks DNS-rebinding reads of stored usage data. Responses include `Content-Security-Policy`, `X-Frame-Options: DENY`, and `Referrer-Policy: no-referrer`. The server still binds to `127.0.0.1` only.
-- Fail-closed OS keychain checks always run. `MCPTIDY_ALLOW_INSECURE_KEYRING` no longer skips backend validation.
-- `KeyringOAuthStore.compare_and_set` serializes keychain updates with a cross-process lock so concurrent `serve`/`proxy` processes do not lose token writes. The lock file holds no token data.
-- Windows OAuth store locking waits for the byte-range lock before writing the dummy lock byte, so concurrent processes retry instead of failing with `PermissionError`.
+- The localhost dashboard now rejects requests whose `Host` header is not `127.0.0.1`, `localhost`, or `[::1]` for the bound port. That blocks DNS-rebinding reads of stored usage data. Responses include `Content-Security-Policy`, `X-Frame-Options: DENY`, and `Referrer-Policy: no-referrer`. The server still binds to `127.0.0.1` only ([#19](https://github.com/cargom98/mcptidy/pull/19)).
+- `KeyringOAuthStore.compare_and_set` serializes keychain updates with a cross-process lock so concurrent `serve`/`proxy` processes do not lose token writes. The lock file holds no token data ([#20](https://github.com/cargom98/mcptidy/pull/20)).
+- Windows OAuth store locking waits for the byte-range lock before writing the dummy lock byte, so concurrent processes retry instead of failing with `PermissionError` ([#20](https://github.com/cargom98/mcptidy/pull/20)).
 
 ## [0.3.0] - 2026-12-22
 
@@ -100,7 +109,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Wrapped HTTP 401 detection for `mcp` 2.x Streamable HTTP. `proxy`, `serve`, and `audit` start OAuth when the client wraps a 401/403 in `ExceptionGroup` or `MCPError` ([#2](https://github.com/cargom98/mcptidy/pull/2)).
 
-[Unreleased]: https://github.com/cargom98/mcptidy/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/cargom98/mcptidy/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/cargom98/mcptidy/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/cargom98/mcptidy/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/cargom98/mcptidy/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/cargom98/mcptidy/compare/v0.1.2...v0.1.3
