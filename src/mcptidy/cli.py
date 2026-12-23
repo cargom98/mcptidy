@@ -121,7 +121,10 @@ def build_parser() -> argparse.ArgumentParser:
     dashboard.add_argument("--port", type=int, default=8787, help="Loopback port (default: 8787)")
     dashboard.add_argument("--no-browser", action="store_true", help="Do not open a browser window")
 
-    setup = sub.add_parser("setup", help="Open a localhost page that lists mcp.json servers and connects each one")
+    setup = sub.add_parser(
+        "setup",
+        help="Open a localhost page that lists mcp.json servers, connects each one, and wraps the enabled selection",
+    )
     _add_config_flags(setup)
     setup.add_argument(
         "--profile",
@@ -233,15 +236,18 @@ def _cmd_unwrap(args: argparse.Namespace) -> int:
 
 
 async def _cmd_serve(args: argparse.Namespace) -> int:
-    from mcptidy.runtime import ProxyRuntime, run_stdio, servers_from_profile
+    from mcptidy.runtime import ProxyRuntime, run_stdio, selection_from_profile, servers_from_profile
 
     servers = servers_from_profile(args.profile)
+    selection = selection_from_profile(args.profile)
     runtime = ProxyRuntime(
         servers,
         mode=args.mode,
         oauth=True,
         require_search=args.require_search,
         monitor=_monitor_from_args(args, source="serve", profile=args.profile),
+        enabled_tools=selection.enabled_tools,
+        disabled_tools=selection.disabled_tools,
     )
     await run_stdio(runtime)
     return 0

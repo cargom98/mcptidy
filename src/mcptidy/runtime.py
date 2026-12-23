@@ -6,6 +6,7 @@ import asyncio
 import json
 import time
 from contextlib import AsyncExitStack
+from dataclasses import dataclass
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
@@ -56,6 +57,8 @@ class ProxyRuntime:
         target_name: str | None = None,
         require_search: bool = False,
         monitor: UsageMonitor | None = None,
+        enabled_tools: dict[str, set[str]] | None = None,
+        disabled_tools: dict[str, set[str]] | None = None,
     ) -> None:
         self.servers = servers
         self.mode = mode if mode in {"bm25", "hybrid"} else "hybrid"
@@ -66,6 +69,8 @@ class ProxyRuntime:
         self.target_name = target_name
         self.require_search = require_search
         self.monitor = monitor if monitor is not None else DISABLED_MONITOR
+        self.enabled_tools = enabled_tools
+        self.disabled_tools = disabled_tools or {}
         embedder = _load_embedder(self.mode)
         if self.mode == "hybrid" and embedder is None:
             self.mode = "bm25"
@@ -115,6 +120,9 @@ class ProxyRuntime:
                 accepted = 0
                 for tool in listed:
                     item = tool_from_mcp(name, tool)
+                    if not self._tool_enabled(name, item.name):
+                        self.disabled_tools.setdefault(name, set()).add(item.name)
+                        continue
                     indexed.append(item)
                     self.tools[item.qualified_name] = item
                     accepted += 1
@@ -193,6 +201,29 @@ class ProxyRuntime:
 
     async def aclose(self) -> None:
         await self._stack.aclose()
+
+    def _tool_enabled(self, server: str, tool_name: str) -> bool:
+        if self.enabled_tools is None:
+            return True
+        allowed = self.enabled_tools.get(server)
+        if allowed is None:
+            return False
+        return tool_name in allowed
+
+    def _disabled_match(self, tool_name: str) -> tuple[str, str] | None:
+        if "/" in tool_name:
+            server, _, bare = tool_name.partition("/")
+            if bare in self.disabled_tools.get(server, set()):
+                return server, bare
+            return None
+        matches = [
+            (server, tool_name)
+            for server, names in self.disabled_tools.items()
+            if tool_name in names
+        ]
+        if len(matches) == 1:
+            return matches[0]
+        return None
 
     def resolve_tool(self, tool_name: str) -> IndexedTool | None:
         if tool_name in self.tools:
@@ -316,6 +347,15 @@ class ProxyRuntime:
                     outcome = "invalid_arguments"
                     text = "arguments must be a JSON object, not a raw string"
                     return text
+            disabled = self._disabled_match(requested)
+            if disabled is not None:
+                outcome = "disabled_tool"
+                server_name, bare = disabled
+                text = (
+                    f"Tool {server_name}/{bare} is disabled. "
+                    "Enable it on the mcptidy setup page, then restart the MCP client."
+                )
+                return text
             tool = self.resolve_tool(requested)
             if tool is None:
                 outcome = "unknown_tool"
@@ -430,16 +470,60 @@ def _static_http_credentials(spec: ServerSpec) -> bool:
     return False
 
 
+@dataclass
+class ProfileSelection:
+    enabled_servers: list[str] | None
+    enabled_tools: dict[str, set[str]] | None
+    disabled_tools: dict[str, set[str]]
+
+
+def selection_from_profile(profile: str) -> ProfileSelection:
+    payload = load_profile(profile)
+    enabled_servers = None
+    if "enabled_servers" in payload:
+        raw_servers = payload.get("enabled_servers")
+        enabled_servers = [str(name) for name in raw_servers] if isinstance(raw_servers, list) else []
+    enabled_tools = None
+    disabled_tools: dict[str, set[str]] = {}
+    raw_tools = payload.get("enabled_tools")
+    listed = payload.get("server_tools") if isinstance(payload.get("server_tools"), dict) else {}
+    if isinstance(raw_tools, dict):
+        enabled_tools = {}
+        for server, names in raw_tools.items():
+            allowed = {str(name) for name in names} if isinstance(names, list) else set()
+            enabled_tools[str(server)] = allowed
+            catalog = listed.get(server) if isinstance(listed, dict) else None
+            known: set[str] = set()
+            if isinstance(catalog, list):
+                for item in catalog:
+                    if isinstance(item, dict) and item.get("name"):
+                        known.add(str(item["name"]))
+                    elif isinstance(item, str):
+                        known.add(item)
+            disabled_tools[str(server)] = known - allowed if known else set()
+    return ProfileSelection(
+        enabled_servers=enabled_servers,
+        enabled_tools=enabled_tools,
+        disabled_tools=disabled_tools,
+    )
+
+
 def servers_from_profile(profile: str) -> dict[str, ServerSpec]:
     payload = load_profile(profile)
     wrapped = payload.get("wrapped_servers") or {}
     if not isinstance(wrapped, dict) or not wrapped:
         raise RuntimeError(f"Profile {profile!r} has no wrapped servers")
+    selection = selection_from_profile(profile)
+    allowed = None if selection.enabled_servers is None else set(selection.enabled_servers)
     servers: dict[str, ServerSpec] = {}
     for name, raw in wrapped.items():
+        if allowed is not None and name not in allowed:
+            continue
         if not isinstance(raw, dict):
             raise RuntimeError(f"Profile {profile!r} server {name!r} is not an object")
         servers[name] = parse_server(name, raw)
+    if not servers:
+        raise RuntimeError(f"Profile {profile!r} has no enabled wrapped servers")
     return servers
 
 

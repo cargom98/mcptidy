@@ -285,6 +285,10 @@ def test_serve_legacy_args_without_mode_use_hybrid_default(monkeypatch):
 
     monkeypatch.setattr("mcptidy.runtime.run_stdio", fake_run)
     monkeypatch.setattr("mcptidy.runtime.servers_from_profile", lambda profile: {})
+    monkeypatch.setattr(
+        "mcptidy.runtime.selection_from_profile",
+        lambda profile: type("Selection", (), {"enabled_tools": None, "disabled_tools": {}})(),
+    )
     assert main(["serve", "--profile", "default"]) == 0
     assert main(["serve", "--profile", "default", "--mode", "bm25"]) == 0
     assert seen == ["hybrid", "bm25"]

@@ -10,13 +10,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Added
 
 - `mcptidy setup` serves a localhost page that lists servers from `mcp.json` and connects each one before wrap. No-auth servers connect directly, API-key servers use a local key-entry page, and OAuth servers use the existing browser PKCE flow. Keys and tokens stay in the OS keychain. A previously saved mcptidy API key or OAuth token is reused. A key saved only by fastmcp-apikey-oauth is not reused, because that package has no supported public keychain read API.
+- After Connect, the setup page lists each server's real tools. The user can enable or disable servers and individual tools. That selection is stored in the profile and survives a restart. Wrap then follows the saved selection, including an enabled server with fewer than 15 tools, and rewrites `mcp.json` to the single mcptidy entry. `search_tools` returns only enabled tools from enabled servers, and `call_tool` refuses a disabled tool called by name.
 - `serve` reads API-key credential references from the wrap profile at connect time. A stdio key is injected into the child environment, and an HTTP key is sent as the configured header. Missing keychain entries or a missing key stop that server with a clear error and write no plaintext secret file.
 
 ### Security
 
 - **Behavior change:** `wrap` moves secret-like `env` and `headers` values into the OS keychain and writes keychain references in the profile and backup. Dummy or real secret values are not stored in `~/.mcptidy` profiles or backups, and wrapped servers leave `mcp.json` without those values. If the keychain is unavailable, wrap stops with a clear error and does not write a plaintext secret file or `tokens.json`.
 - **Behavior change:** `unwrap` restores the original server entries with keychain references in place of secret values. It does not write API keys or other secrets back into `mcp.json`. Older profiles that still contain plaintext secrets are vaulted on unwrap when the keychain is available; a missing keychain fails closed.
-- The setup page binds to `127.0.0.1` only, rejects foreign `Host` headers the same way the dashboard does, and rejects cross-site state-changing requests. If the OS keychain is unavailable, setup stops with a clear message and writes no secret file or `tokens.json`.
+- The setup page binds to `127.0.0.1` only, rejects foreign `Host` headers the same way the dashboard does, and rejects cross-site state-changing requests, including selection and wrap. If the OS keychain is unavailable, setup stops with a clear message and writes no secret file or `tokens.json`. Saved profiles keep keychain references only.
 
 ### Fixed
 

@@ -27,7 +27,13 @@ from mcptidy.secrets import (
     secret_account,
 )
 from mcptidy.upstream import DEFAULT_TIMEOUT, connect_spec, list_all_tools
-from mcptidy.wrap import DEFAULT_PROFILE
+from mcptidy.wrap import (
+    DEFAULT_PROFILE,
+    load_profile,
+    merge_selection_fields,
+    save_profile,
+    wrap_config,
+)
 
 log = get_logger("mcptidy.setup")
 
@@ -45,7 +51,7 @@ _CONTENT_SECURITY_POLICY = (
     "form-action 'self'; "
     "frame-ancestors 'none'"
 )
-_MAX_BODY = 16_384
+_MAX_BODY = 512_000
 _PROBE_TIMEOUT = 3.0
 
 _FASTMCP_KEY_LIMITATION = (
@@ -251,17 +257,61 @@ class SetupSession:
         self.csrf_token = secrets.token_urlsafe(32)
         self._lock = threading.Lock()
         self._state: dict[str, dict[str, Any]] = {}
+        self._load_saved_catalog()
+
+    def _profile_payload(self) -> dict[str, Any] | None:
+        try:
+            return load_profile(self.profile)
+        except FileNotFoundError:
+            return None
+
+    def _load_saved_catalog(self) -> None:
+        payload = self._profile_payload()
+        if not payload:
+            return
+        listed = payload.get("server_tools")
+        if not isinstance(listed, dict):
+            return
+        enabled_servers = payload.get("enabled_servers")
+        enabled_set = {str(name) for name in enabled_servers} if isinstance(enabled_servers, list) else None
+        enabled_tools = payload.get("enabled_tools") if isinstance(payload.get("enabled_tools"), dict) else {}
+        selection_saved = bool(payload.get("selection_saved"))
+        for name, tools in listed.items():
+            catalog = _normalize_tool_catalog(tools)
+            if not catalog:
+                continue
+            allowed = None
+            if selection_saved:
+                raw_allowed = enabled_tools.get(name) if isinstance(enabled_tools, dict) else None
+                allowed = {str(item) for item in raw_allowed} if isinstance(raw_allowed, list) else set()
+            marked = []
+            for item in catalog:
+                tool_enabled = True if allowed is None else item["name"] in allowed
+                marked.append({**item, "enabled": tool_enabled})
+            server_enabled = True
+            if selection_saved:
+                server_enabled = enabled_set is not None and str(name) in enabled_set
+            self._state[str(name)] = {
+                "status": "connected",
+                "tool_count": len(marked),
+                "tools": marked,
+                "enabled": server_enabled,
+            }
 
     def discovered_servers(self) -> dict[str, ServerSpec]:
-        return {
+        live = {
             name: spec
             for name, spec in self.config.servers.items()
             if not is_mcptidy_entry(name, spec)
         }
+        if live:
+            return live
+        return _servers_from_profile_original(self._profile_payload())
 
     def _server_payload(self, spec: ServerSpec, auth: str) -> dict[str, Any]:
         state = self._state.get(spec.name) or {}
         status = str(state.get("status") or "disconnected")
+        tools = state.get("tools") if isinstance(state.get("tools"), list) else []
         payload: dict[str, Any] = {
             "name": spec.name,
             "transport": spec.transport,
@@ -269,6 +319,8 @@ class SetupSession:
             "status": status,
             "launcher": bool(spec.launcher),
             "tool_count": state.get("tool_count"),
+            "tools": tools,
+            "enabled": bool(state.get("enabled", status == "connected")),
             "error": state.get("error"),
             "credential_fields": [str(slot["name"]) for slot in credential_slots(spec)],
         }
@@ -300,6 +352,8 @@ class SetupSession:
                     elif auth == "oauth" and spec.url and store.has_tokens_for_url(spec.url):
                         self._state[spec.name] = {"status": "connected", "tool_count": current.get("tool_count")}
             servers.append(self._server_payload(spec, auth))
+        saved = self._profile_payload() or {}
+        wrapped = any(is_mcptidy_entry(name, spec) for name, spec in self.config.servers.items())
         return {
             "config": str(self.config.path),
             "profile": self.profile,
@@ -307,6 +361,10 @@ class SetupSession:
             "csrf_token": self.csrf_token,
             "fastmcp_apikey_oauth_keys_reused": False,
             "limitation": _FASTMCP_KEY_LIMITATION,
+            "enabled_servers": list(saved.get("enabled_servers") or []),
+            "enabled_tools": dict(saved.get("enabled_tools") or {}),
+            "selection_saved": bool(saved.get("selection_saved")),
+            "wrapped": wrapped,
         }
 
     def _mark(self, name: str, **fields: Any) -> None:
@@ -338,23 +396,45 @@ class SetupSession:
                     payload["needs_key"] = True
                     return payload
                 connect_spec_ready = spec_for_connect(spec, self.profile, api_keys=api_keys)
-                tool_count = await self._connect_and_count(connect_spec_ready, oauth=False)
+                tools = await self._connect_and_list(connect_spec_ready, oauth=False)
             elif auth == "oauth":
                 store = KeyringOAuthStore()
                 saved = bool(spec.url and store.has_tokens_for_url(spec.url))
-                tool_count = await self._connect_oauth(spec, store, reuse_only=saved)
+                tools = await self._connect_oauth(spec, store, reuse_only=saved)
             else:
-                tool_count = await self._connect_and_count(spec, oauth=False)
+                tools = await self._connect_and_list(spec, oauth=False)
         except (KeychainUnavailable, SetupError):
             raise
         except Exception as exc:
             message = redact_upstream_error(str(exc))
-            self._mark(name, status="error", error=message, tool_count=None)
+            self._mark(name, status="error", error=message, tool_count=None, tools=[])
             return self._server_payload(spec, auth)
-        self._mark(name, status="connected", error=None, tool_count=tool_count)
+        catalog = _catalog_from_listed(tools)
+        previous = self._state.get(name) or {}
+        previous_tools = {
+            str(item.get("name")): item
+            for item in previous.get("tools") or []
+            if isinstance(item, dict) and item.get("name")
+        }
+        marked = []
+        for item in catalog:
+            old = previous_tools.get(item["name"])
+            tool_enabled = True if old is None else old.get("enabled") is not False
+            marked.append({**item, "enabled": tool_enabled})
+        self._mark(
+            name,
+            status="connected",
+            error=None,
+            tool_count=len(marked),
+            tools=marked,
+            enabled=previous.get("enabled", True),
+        )
+        self._persist_catalog()
         return self._server_payload(spec, auth)
 
-    async def _connect_and_count(self, spec: ServerSpec, *, oauth: bool, open_browser: bool | None = None) -> int:
+    async def _connect_and_list(
+        self, spec: ServerSpec, *, oauth: bool, open_browser: bool | None = None
+    ) -> list[Any]:
         store = KeyringOAuthStore() if oauth else None
         browser = self.open_browser if open_browser is None else open_browser
         async with connect_spec(
@@ -364,22 +444,243 @@ class SetupSession:
             store=store,
             open_browser=browser,
         ) as client:
-            listed = await asyncio.wait_for(list_all_tools(client), timeout=self.timeout)
-            return len(listed)
+            return await asyncio.wait_for(list_all_tools(client), timeout=self.timeout)
 
-    async def _connect_oauth(self, spec: ServerSpec, store: KeyringOAuthStore, *, reuse_only: bool) -> int:
+    async def _connect_and_count(self, spec: ServerSpec, *, oauth: bool, open_browser: bool | None = None) -> int:
+        listed = await self._connect_and_list(spec, oauth=oauth, open_browser=open_browser)
+        return len(listed)
+
+    async def _connect_oauth(self, spec: ServerSpec, store: KeyringOAuthStore, *, reuse_only: bool) -> list[Any]:
         if reuse_only:
             try:
-                count = await self._connect_and_count(spec, oauth=True, open_browser=False)
+                tools = await self._connect_and_list(spec, oauth=True, open_browser=False)
                 if spec.url:
                     store.remember_target(spec.name, spec.url)
-                return count
+                return tools
             except Exception:
                 log.info("%s stored OAuth session could not be reused; starting browser login", spec.name)
-        count = await self._connect_and_count(spec, oauth=True, open_browser=self.open_browser)
+        tools = await self._connect_and_list(spec, oauth=True, open_browser=self.open_browser)
         if spec.url:
             store.remember_target(spec.name, spec.url)
-        return count
+        return tools
+
+    def _persist_catalog(self) -> None:
+        payload = self._profile_payload() or {
+            "name": self.profile,
+            "config_path": str(self.config.path.resolve()),
+        }
+        server_tools: dict[str, list[dict[str, Any]]] = {}
+        with self._lock:
+            for name, state in self._state.items():
+                tools = state.get("tools")
+                if isinstance(tools, list) and tools:
+                    server_tools[name] = [
+                        {"name": str(item.get("name")), "description": item.get("description")}
+                        for item in tools
+                        if isinstance(item, dict) and item.get("name")
+                    ]
+        payload["server_tools"] = server_tools
+        if payload_has_secret_values(payload):
+            raise SetupError("Refusing to write a profile that contains secret values")
+        save_profile(self.profile, payload)
+
+    def save_selection(self, enabled_servers: Any, enabled_tools: Any) -> dict[str, Any]:
+        servers = self.discovered_servers()
+        cleaned_servers = []
+        seen: set[str] = set()
+        if not isinstance(enabled_servers, list):
+            raise SetupError("enabled_servers must be a list")
+        for name in enabled_servers:
+            text = str(name).strip()
+            if not text or text in seen:
+                continue
+            if text not in servers:
+                raise SetupError(f"Unknown server {text!r}")
+            seen.add(text)
+            cleaned_servers.append(text)
+        if not isinstance(enabled_tools, dict):
+            raise SetupError("enabled_tools must be an object")
+        cleaned_tools: dict[str, list[str]] = {}
+        for server, names in enabled_tools.items():
+            server_name = str(server).strip()
+            if server_name not in servers:
+                raise SetupError(f"Unknown server {server_name!r}")
+            if not isinstance(names, list):
+                raise SetupError(f"enabled_tools[{server_name!r}] must be a list")
+            known = {
+                str(item.get("name"))
+                for item in (self._state.get(server_name) or {}).get("tools") or []
+                if isinstance(item, dict) and item.get("name")
+            }
+            chosen: list[str] = []
+            chosen_seen: set[str] = set()
+            for tool_name in names:
+                text = str(tool_name).strip()
+                if not text or text in chosen_seen:
+                    continue
+                if known and text not in known:
+                    raise SetupError(f"Unknown tool {text!r} on server {server_name!r}")
+                chosen_seen.add(text)
+                chosen.append(text)
+            cleaned_tools[server_name] = chosen
+        with self._lock:
+            for name, state in self._state.items():
+                current = dict(state)
+                current["enabled"] = name in seen
+                tools = []
+                allowed = set(cleaned_tools.get(name) or [])
+                for item in current.get("tools") or []:
+                    if not isinstance(item, dict):
+                        continue
+                    tools.append({**item, "enabled": str(item.get("name")) in allowed})
+                current["tools"] = tools
+                self._state[name] = current
+        payload = self._profile_payload() or {
+            "name": self.profile,
+            "config_path": str(self.config.path.resolve()),
+        }
+        payload = merge_selection_fields(
+            payload,
+            enabled_servers=cleaned_servers,
+            enabled_tools=cleaned_tools,
+            selection_saved=True,
+        )
+        self._persist_catalog_into(payload)
+        return {
+            "enabled_servers": cleaned_servers,
+            "enabled_tools": cleaned_tools,
+            "selection_saved": True,
+        }
+
+    def _persist_catalog_into(self, payload: dict[str, Any]) -> None:
+        server_tools: dict[str, list[dict[str, Any]]] = {}
+        with self._lock:
+            for name, state in self._state.items():
+                tools = state.get("tools")
+                if isinstance(tools, list) and tools:
+                    server_tools[name] = [
+                        {"name": str(item.get("name")), "description": item.get("description")}
+                        for item in tools
+                        if isinstance(item, dict) and item.get("name")
+                    ]
+        payload["server_tools"] = server_tools
+        if payload_has_secret_values(payload):
+            raise SetupError("Refusing to write a profile that contains secret values")
+        save_profile(self.profile, payload)
+
+    async def wrap_selection(self) -> dict[str, Any]:
+        payload = self._profile_payload()
+        if not payload or not payload.get("selection_saved"):
+            raise SetupError("Save a server and tool selection before wrap")
+        enabled_servers = [str(name) for name in payload.get("enabled_servers") or []]
+        if not enabled_servers:
+            raise SetupError("Enable at least one server before wrap")
+        enabled_tools = payload.get("enabled_tools") if isinstance(payload.get("enabled_tools"), dict) else {}
+        already_wrapped = any(is_mcptidy_entry(name, spec) for name, spec in self.config.servers.items())
+        if already_wrapped:
+            raise SetupError("This config is already wrapped. Run unwrap first to change the wrapped servers.")
+        result = await wrap_config(
+            config_path=str(self.config.path),
+            client=self.config.client,
+            profile=self.profile,
+            min_tools=1,
+            only=set(enabled_servers),
+            exclude=set(),
+            dry_run=False,
+            keep_unselected=False,
+            enabled_servers=enabled_servers,
+            enabled_tools={str(k): list(v) for k, v in enabled_tools.items() if isinstance(v, list)},
+            server_tools=payload.get("server_tools") if isinstance(payload.get("server_tools"), dict) else None,
+            selection_saved=True,
+        )
+        from mcptidy.config import load_config
+
+        self.config = load_config(self.config.path, self.config.client)
+        saved = self._profile_payload() or {}
+        if payload_has_secret_values(saved):
+            raise SetupError("Wrapped profile contains secret values")
+        return {
+            "wrapped": result["wrapped"],
+            "kept": result["kept"],
+            "profile": self.profile,
+            "config": str(self.config.path),
+            "enabled_servers": enabled_servers,
+            "enabled_tools": enabled_tools,
+            "mcp_json": result["mcp_json"],
+        }
+
+
+def _catalog_from_listed(tools: list[Any]) -> list[dict[str, Any]]:
+    catalog: list[dict[str, Any]] = []
+    for tool in tools:
+        name = str(getattr(tool, "name", "") or "").strip()
+        if not name:
+            continue
+        description = getattr(tool, "description", None)
+        catalog.append({"name": name, "description": None if description is None else str(description)})
+    return catalog
+
+
+def _normalize_tool_catalog(tools: Any) -> list[dict[str, Any]]:
+    catalog: list[dict[str, Any]] = []
+    if not isinstance(tools, list):
+        return catalog
+    for item in tools:
+        if isinstance(item, str) and item.strip():
+            catalog.append({"name": item.strip(), "description": None})
+            continue
+        if isinstance(item, dict) and item.get("name"):
+            description = item.get("description")
+            catalog.append(
+                {
+                    "name": str(item["name"]),
+                    "description": None if description is None else str(description),
+                }
+            )
+    return catalog
+
+
+def _servers_from_profile_original(payload: dict[str, Any] | None) -> dict[str, ServerSpec]:
+    if not isinstance(payload, dict):
+        return {}
+    original = payload.get("original")
+    servers: dict[str, ServerSpec] = {}
+    if isinstance(original, dict):
+        from mcptidy.config import locate_server_maps
+
+        for _path, raw_servers in locate_server_maps(original):
+            for name, raw in raw_servers.items():
+                if name == "mcptidy":
+                    continue
+                try:
+                    spec = parse_server(str(name), raw)
+                except ValueError:
+                    continue
+                if is_mcptidy_entry(str(name), spec):
+                    continue
+                servers[str(name)] = spec
+        if servers:
+            return servers
+    wrapped = payload.get("wrapped_servers")
+    if isinstance(wrapped, dict):
+        for name, raw in wrapped.items():
+            if not isinstance(raw, dict):
+                continue
+            try:
+                servers[str(name)] = parse_server(str(name), raw)
+            except ValueError:
+                continue
+    return servers
+
+
+def payload_has_secret_values(payload: Any) -> bool:
+    from mcptidy.secrets import payload_has_plaintext_secrets
+
+    if isinstance(payload, dict) and payload_has_plaintext_secrets(payload):
+        return True
+    blob = json.dumps(payload, ensure_ascii=False) if not isinstance(payload, str) else payload
+    lowered = blob.lower()
+    return "tokens.json" in lowered
 
 
 def origin_allowed(origin: str | None, port: int) -> bool:
@@ -444,6 +745,14 @@ class SetupHandler(BaseHTTPRequestHandler):
                     keys = {"key": str(key)} if key is not None else {}
                 cleaned = {str(k): str(v) for k, v in keys.items()}
                 payload = asyncio.run(self.session.connect_server(name, api_keys=cleaned))
+                self._send_json(payload)
+                return
+            if parsed.path == "/api/selection":
+                payload = self.session.save_selection(body.get("enabled_servers"), body.get("enabled_tools"))
+                self._send_json(payload)
+                return
+            if parsed.path == "/api/wrap":
+                payload = asyncio.run(self.session.wrap_selection())
                 self._send_json(payload)
                 return
         except KeychainUnavailable as exc:
@@ -552,7 +861,11 @@ def serve_setup(
     host, bound_port = httpd.server_address[:2]
     url = f"http://{host}:{bound_port}/"
     print(f"mcptidy setup: {url}", flush=True)
-    print("Bound to localhost only. Connect each server, then wrap separately. Press Ctrl+C to stop.", flush=True)
+    print(
+        "Bound to localhost only. Connect each server, choose enabled servers and tools, "
+        "then wrap. Press Ctrl+C to stop.",
+        flush=True,
+    )
     print(_FASTMCP_KEY_LIMITATION, flush=True)
     if open_browser:
         try:

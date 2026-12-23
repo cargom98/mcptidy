@@ -446,7 +446,7 @@ def test_setup_oauth_connect_and_saved_token_reuse(tmp_path, memory_keyring, mon
     monkeypatch.setattr("mcptidy.setup.probe_http_auth_challenge", _challenge)
     oauth_calls: list[bool] = []
 
-    async def _connect_and_count(self, spec, *, oauth, open_browser=None):
+    async def _connect_and_list(self, spec, *, oauth, open_browser=None):
         oauth_calls.append(bool(oauth))
         if oauth:
             store = KeyringOAuthStore()
@@ -457,9 +457,9 @@ def test_setup_oauth_connect_and_saved_token_reuse(tmp_path, memory_keyring, mon
                 None,
             )
             store.remember_target(spec.name, spec.url or "")
-        return 3
+        return [type("Tool", (), {"name": f"oauth_tool_{index}", "description": "oauth"})() for index in range(3)]
 
-    monkeypatch.setattr(SetupSession, "_connect_and_count", _connect_and_count)
+    monkeypatch.setattr(SetupSession, "_connect_and_list", _connect_and_list)
     httpd, port = _start_setup(config)
     try:
         listed = _get_json(port, "/api/servers")
