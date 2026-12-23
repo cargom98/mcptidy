@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-23
+
 ### Changed
 
 - **Behavior change:** HTTP MCP server URLs must use HTTPS unless the host is loopback (`127.0.0.1`, `localhost`, `::1`, or another loopback address). Remote `http://` URLs are rejected for `audit`, `wrap`, `serve`, and `proxy`. Userinfo is stripped from server URLs before connect.
@@ -143,7 +145,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Wrapped HTTP 401 detection for `mcp` 2.x Streamable HTTP. `proxy`, `serve`, and `audit` start OAuth when the client wraps a 401/403 in `ExceptionGroup` or `MCPError` ([#2](https://github.com/cargom98/mcptidy/pull/2)).
 
-[Unreleased]: https://github.com/cargom98/mcptidy/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/cargom98/mcptidy/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/cargom98/mcptidy/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/cargom98/mcptidy/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/cargom98/mcptidy/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/cargom98/mcptidy/compare/v0.1.3...v0.2.0
