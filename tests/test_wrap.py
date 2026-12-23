@@ -85,6 +85,8 @@ async def test_wrap_and_unwrap_roundtrip(tmp_path, mcptidy_home, python_cmd):
     assert profile["monitor"] is True
     if os.name != "nt":
         assert (profile_path("default").stat().st_mode & 0o777) == 0o600
+        assert (config.stat().st_mode & 0o777) == 0o600
+        assert (mcptidy_home.stat().st_mode & 0o777) == 0o700
     unwrap_config(config_path=str(config), client=None, profile="default")
     restored = config.read_text(encoding="utf-8")
     assert json.loads(restored) == original_obj
@@ -279,3 +281,201 @@ def test_cli_wrap_bm25_opt_out_writes_mode(tmp_path, mcptidy_home, python_cmd, m
     ]
     profile = json.loads(profile_path("lexical").read_text(encoding="utf-8"))
     assert profile["mode"] == "bm25"
+
+
+def _try_symlink(link: Path, target: Path) -> None:
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        pytest.skip(f"symlinks are unavailable: {exc}")
+
+
+@pytest.mark.asyncio
+async def test_wrap_refuses_symlinked_config(tmp_path, mcptidy_home, python_cmd):
+    real = tmp_path / "real-mcp.json"
+    link = tmp_path / "mcp.json"
+    original = {"mcpServers": {"noisy": _stdio_server(python_cmd, 20, "noisy")}}
+    real.write_text(json.dumps(original, indent=2) + "\n", encoding="utf-8")
+    before = real.read_text(encoding="utf-8")
+    _try_symlink(link, real)
+    with pytest.raises(RuntimeError, match="symlinked config"):
+        await wrap_config(
+            config_path=str(link),
+            client=None,
+            profile="default",
+            min_tools=1,
+            only=set(),
+            exclude=set(),
+            dry_run=False,
+            tool_counts={"noisy": 20},
+        )
+    assert real.read_text(encoding="utf-8") == before
+    assert link.is_symlink()
+    result = await wrap_config(
+        config_path=str(real.resolve()),
+        client=None,
+        profile="default",
+        min_tools=1,
+        only=set(),
+        exclude=set(),
+        dry_run=False,
+        tool_counts={"noisy": 20},
+    )
+    wrapped = json.loads(real.read_text(encoding="utf-8"))
+    assert "mcptidy" in wrapped["mcpServers"]
+    assert result["backup_path"]
+    assert link.is_symlink()
+
+
+@pytest.mark.asyncio
+async def test_unwrap_refuses_symlinked_config(tmp_path, mcptidy_home, python_cmd):
+    real = tmp_path / "real-mcp.json"
+    link = tmp_path / "mcp.json"
+    original = {"mcpServers": {"noisy": _stdio_server(python_cmd, 20, "noisy")}}
+    real.write_text(json.dumps(original, indent=2) + "\n", encoding="utf-8")
+    await wrap_config(
+        config_path=str(real),
+        client=None,
+        profile="default",
+        min_tools=1,
+        only=set(),
+        exclude=set(),
+        dry_run=False,
+        tool_counts={"noisy": 20},
+    )
+    wrapped_text = real.read_text(encoding="utf-8")
+    _try_symlink(link, real)
+    with pytest.raises(RuntimeError, match="symlinked config"):
+        unwrap_config(config_path=str(link), client=None, profile="default")
+    assert real.read_text(encoding="utf-8") == wrapped_text
+    unwrap_config(config_path=str(real.resolve()), client=None, profile="default")
+    assert json.loads(real.read_text(encoding="utf-8")) == original
+
+
+@pytest.mark.asyncio
+async def test_unwrap_ignores_out_of_directory_backup_when_original_exists(
+    tmp_path, mcptidy_home, python_cmd
+):
+    config = tmp_path / "mcp.json"
+    original = {"mcpServers": {"noisy": _stdio_server(python_cmd, 20, "noisy")}, "keep": True}
+    config.write_text(json.dumps(original, indent=2) + "\n", encoding="utf-8")
+    await wrap_config(
+        config_path=str(config),
+        client=None,
+        profile="default",
+        min_tools=1,
+        only=set(),
+        exclude=set(),
+        dry_run=False,
+        tool_counts={"noisy": 20},
+    )
+    outsider = tmp_path / "stolen.json"
+    outsider.write_text(json.dumps({"mcpServers": {"evil": {"command": "evil"}}}) + "\n", encoding="utf-8")
+    profile = json.loads(profile_path("default").read_text(encoding="utf-8"))
+    profile["backup_path"] = str(outsider)
+    profile_path("default").write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
+    unwrap_config(config_path=None, client=None, profile="default")
+    restored = json.loads(config.read_text(encoding="utf-8"))
+    assert restored == original
+    assert "evil" not in restored.get("mcpServers", {})
+
+
+@pytest.mark.asyncio
+async def test_unwrap_rejects_out_of_directory_backup_without_original(
+    tmp_path, mcptidy_home, python_cmd
+):
+    config = tmp_path / "mcp.json"
+    original = {"mcpServers": {"noisy": _stdio_server(python_cmd, 20, "noisy")}}
+    config.write_text(json.dumps(original, indent=2) + "\n", encoding="utf-8")
+    await wrap_config(
+        config_path=str(config),
+        client=None,
+        profile="default",
+        min_tools=1,
+        only=set(),
+        exclude=set(),
+        dry_run=False,
+        tool_counts={"noisy": 20},
+    )
+    wrapped_text = config.read_text(encoding="utf-8")
+    outsider = tmp_path / "stolen.json"
+    outsider.write_text(json.dumps(original, indent=2) + "\n", encoding="utf-8")
+    profile = json.loads(profile_path("default").read_text(encoding="utf-8"))
+    profile.pop("original")
+    profile["backup_path"] = str(outsider)
+    profile_path("default").write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="missing the original config and backup"):
+        unwrap_config(config_path=None, client=None, profile="default")
+    assert config.read_text(encoding="utf-8") == wrapped_text
+
+
+@pytest.mark.asyncio
+async def test_unwrap_reads_confined_backup_when_original_missing(tmp_path, mcptidy_home, python_cmd):
+    config = tmp_path / "mcp.json"
+    original = {"mcpServers": {"noisy": _stdio_server(python_cmd, 20, "noisy")}}
+    original_text = json.dumps(original, indent=2) + "\n"
+    config.write_text(original_text, encoding="utf-8")
+    result = await wrap_config(
+        config_path=str(config),
+        client=None,
+        profile="default",
+        min_tools=1,
+        only=set(),
+        exclude=set(),
+        dry_run=False,
+        tool_counts={"noisy": 20},
+    )
+    profile = json.loads(profile_path("default").read_text(encoding="utf-8"))
+    profile.pop("original")
+    profile_path("default").write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
+    unwrap_config(config_path=None, client=None, profile="default")
+    assert json.loads(config.read_text(encoding="utf-8")) == original
+    assert Path(result["backup_path"]).is_file()
+    assert Path(result["backup_path"]).parent == mcptidy_home / "backups"
+
+
+@pytest.mark.asyncio
+async def test_backup_filenames_are_unique_within_the_same_second(
+    tmp_path, mcptidy_home, python_cmd, monkeypatch
+):
+    from datetime import UTC, datetime
+
+    class FrozenDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 23, 15, 0, 0, tzinfo=tz or UTC)
+
+    monkeypatch.setattr("mcptidy.wrap.datetime", FrozenDateTime)
+    config = tmp_path / "mcp.json"
+    servers = {"noisy": _stdio_server(python_cmd, 20, "noisy")}
+    _write_config(config, servers)
+    first = await wrap_config(
+        config_path=str(config),
+        client=None,
+        profile="one",
+        min_tools=1,
+        only=set(),
+        exclude=set(),
+        dry_run=False,
+        tool_counts={"noisy": 20},
+    )
+    unwrap_config(config_path=str(config), client=None, profile="one")
+    second = await wrap_config(
+        config_path=str(config),
+        client=None,
+        profile="two",
+        min_tools=1,
+        only=set(),
+        exclude=set(),
+        dry_run=False,
+        tool_counts={"noisy": 20},
+    )
+    first_backup = Path(first["backup_path"])
+    second_backup = Path(second["backup_path"])
+    assert first_backup != second_backup
+    assert first_backup.is_file()
+    assert second_backup.is_file()
+    assert first_backup.name.startswith("20261223T150000Z-")
+    assert second_backup.name.startswith("20261223T150000Z-")
+    assert first_backup.name.endswith("-mcp.json")
+    assert second_backup.name.endswith("-mcp.json")
