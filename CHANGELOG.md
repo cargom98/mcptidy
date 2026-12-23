@@ -9,6 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- The localhost dashboard now rejects requests whose `Host` header is not `127.0.0.1`, `localhost`, or `[::1]` for the bound port. That blocks DNS-rebinding reads of stored usage data. Responses include `Content-Security-Policy`, `X-Frame-Options: DENY`, and `Referrer-Policy: no-referrer`. The server still binds to `127.0.0.1` only.
 - Fail-closed OS keychain checks always run. `MCPTIDY_ALLOW_INSECURE_KEYRING` no longer skips backend validation.
 - `KeyringOAuthStore.compare_and_set` serializes keychain updates with a cross-process lock so concurrent `serve`/`proxy` processes do not lose token writes. The lock file holds no token data.
 - Windows OAuth store locking waits for the byte-range lock before writing the dummy lock byte, so concurrent processes retry instead of failing with `PermissionError`.
