@@ -7,6 +7,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
+This release adds a localhost setup flow and changes how wrap and unwrap handle secrets.
+
+`mcptidy setup` lists servers from `mcp.json`, connects each one, and lets you choose which servers and tools to keep. Wrap then writes a single mcptidy entry. `search_tools` returns only enabled tools, and `call_tool` refuses a disabled tool.
+
+Behavior changes:
+
+- `wrap` stores secret-like `env` and `headers` values in the OS keychain. Profiles, backups, and wrapped `mcp.json` keep keychain references, not the secret values.
+- `unwrap` restores keychain references rather than plaintext secrets.
+- Setup wrap removes servers the user did not enable.
+- Keys saved only by fastmcp-apikey-oauth are not reused. Enter the key on the setup page so mcptidy can store it under its own keychain reference.
+
 ### Added
 
 - `mcptidy setup` serves a localhost page that lists servers from `mcp.json` and connects each one before wrap. No-auth servers connect directly, API-key servers use a local key-entry page, and OAuth servers use the existing browser PKCE flow. Keys and tokens stay in the OS keychain. A previously saved mcptidy API key or OAuth token is reused. A key saved only by fastmcp-apikey-oauth is not reused, because that package has no supported public keychain read API.
@@ -171,7 +184,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Wrapped HTTP 401 detection for `mcp` 2.x Streamable HTTP. `proxy`, `serve`, and `audit` start OAuth when the client wraps a 401/403 in `ExceptionGroup` or `MCPError` ([#2](https://github.com/cargom98/mcptidy/pull/2)).
 
-[Unreleased]: https://github.com/cargom98/mcptidy/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/cargom98/mcptidy/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/cargom98/mcptidy/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/cargom98/mcptidy/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/cargom98/mcptidy/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/cargom98/mcptidy/compare/v0.2.0...v0.3.0
