@@ -10,7 +10,26 @@ from typing import Any
 from mcptidy.paths import detect_config_path
 from mcptidy.urls import validate_mcp_http_url
 
-SERVER_MAP_KEYS = ("mcpServers", "servers")
+SERVER_MAP_KEYS = ("mcpServers", "servers", "mcp_servers")
+URL_KEYS = ("url", "serverUrl", "uri", "httpUrl")
+_LAUNCHER_FLAGS_WITH_VALUE = {
+    "--env-var",
+    "--service",
+    "--timeout",
+    "--probe-timeout",
+    "--header",
+    "--header-prefix",
+    "--from",
+    "--with",
+    "--python",
+}
+_LAUNCHER_FLAGS = {
+    "--reset",
+    "--no-browser",
+    "--raw-header",
+    "--offline",
+    "--refresh",
+}
 
 
 @dataclass
@@ -24,10 +43,16 @@ class ServerSpec:
     cwd: str | None = None
     url: str | None = None
     headers: dict[str, str] = field(default_factory=dict)
+    source_raw: dict[str, Any] = field(default_factory=dict)
+    launcher: dict[str, Any] | None = None
 
     @property
     def is_http(self) -> bool:
         return self.transport in {"http", "sse", "streamable-http", "streamable_http"}
+
+    @property
+    def is_launcher(self) -> bool:
+        return self.launcher is not None
 
 
 @dataclass
@@ -37,6 +62,8 @@ class McpConfig:
     servers_key: str
     servers: dict[str, ServerSpec]
     client: str | None = None
+    servers_path: tuple[str, ...] = ("mcpServers",)
+    server_paths: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     def dumps(self) -> str:
         return json.dumps(self.data, indent=2, ensure_ascii=False) + "\n"
@@ -48,19 +75,121 @@ def _as_str_dict(value: Any) -> dict[str, str]:
     return {str(k): str(v) for k, v in value.items()}
 
 
+def command_basename(command: str) -> str:
+    text = str(command).replace("\\", "/").rstrip("/")
+    return text.rsplit("/", 1)[-1]
+
+
+def _launcher_token(value: str) -> bool:
+    name = command_basename(value).lower()
+    if name.endswith(".exe"):
+        name = name[:-4]
+    if name.endswith(".cmd") or name.endswith(".bat"):
+        name = name.rsplit(".", 1)[0]
+    return name == "fastmcp-apikey-oauth" or name.startswith("fastmcp-apikey-oauth@") or name == "fastmcp_apikey_oauth"
+
+
+def _first_url(raw: dict[str, Any]) -> Any:
+    for key in URL_KEYS:
+        value = raw.get(key)
+        if value:
+            return value
+    return None
+
+
+def _normalize_command(name: str, command: Any, args: Any) -> tuple[str, list[str]]:
+    if args is None:
+        args = []
+    if not isinstance(args, list):
+        raise ValueError(f"Server {name!r} args must be a list")
+    arg_list = [str(item) for item in args]
+    if isinstance(command, list):
+        if not command:
+            raise ValueError(f"Server {name!r} command list is empty")
+        if not all(isinstance(part, str) and part.strip() for part in command):
+            raise ValueError(f"Server {name!r} command list must contain non-empty strings")
+        head, *rest = command
+        return head, rest + arg_list
+    if not isinstance(command, str) or not command.strip():
+        raise ValueError(f"Server {name!r} command must be a string or a list of strings")
+    return command, arg_list
+
+
+def _skip_launcher_flags(tokens: list[str], start: int) -> int:
+    index = start
+    while index < len(tokens):
+        token = tokens[index]
+        if token == "--":
+            return index
+        if token in _LAUNCHER_FLAGS_WITH_VALUE:
+            index += 2
+            continue
+        if token in _LAUNCHER_FLAGS or token.startswith("-"):
+            index += 1
+            continue
+        return index
+    return index
+
+
+def parse_launcher_entry(name: str, command: str, args: list[str]) -> dict[str, Any] | None:
+    """Return the inner server behind a fastmcp-apikey-oauth launcher, if this is one."""
+
+    tokens = [command, *args]
+    launcher_at = next((index for index, token in enumerate(tokens) if _launcher_token(token)), None)
+    if launcher_at is None:
+        # python -m fastmcp_apikey_oauth stdio ...
+        if (
+            command_basename(command).lower() in {"python", "python3", "python.exe", "py", "py.exe"}
+            and len(args) >= 2
+            and args[0] == "-m"
+            and _launcher_token(args[1])
+        ):
+            launcher_at = 2
+        else:
+            return None
+    rest = tokens[launcher_at + 1 :]
+    sub_at = _skip_launcher_flags(rest, 0)
+    if sub_at >= len(rest):
+        raise ValueError(
+            f"Server {name!r} looks like a fastmcp-apikey-oauth launcher but has no stdio or proxy target"
+        )
+    subcommand = rest[sub_at]
+    if subcommand == "stdio":
+        after = rest[sub_at + 1 :]
+        if "--" in after:
+            inner_tokens = after[after.index("--") + 1 :]
+        else:
+            inner_at = _skip_launcher_flags(after, 0)
+            inner_tokens = after[inner_at:]
+        if not inner_tokens:
+            raise ValueError(f"Server {name!r} fastmcp-apikey-oauth stdio launcher is missing the wrapped command")
+        inner_command, *inner_args = inner_tokens
+        return {"command": inner_command, "args": inner_args}
+    if subcommand == "proxy":
+        after = rest[sub_at + 1 :]
+        url_at = _skip_launcher_flags(after, 0)
+        if url_at >= len(after) or after[url_at].startswith("-"):
+            raise ValueError(f"Server {name!r} fastmcp-apikey-oauth proxy launcher is missing the server URL")
+        return {"url": after[url_at]}
+    raise ValueError(
+        f"Server {name!r} looks like a fastmcp-apikey-oauth launcher but uses unsupported command {subcommand!r}"
+    )
+
+
 def parse_server(name: str, raw: Any) -> ServerSpec:
     if not isinstance(raw, dict):
         raise ValueError(f"Server {name!r} must be an object")
-    url = raw.get("url") or raw.get("serverUrl") or raw.get("uri")
+    url = _first_url(raw)
     command = raw.get("command")
     transport = str(raw.get("type") or raw.get("transport") or "").lower()
     headers = _as_str_dict(raw.get("headers") or raw.get("envHttpHeaders") or {})
+    source_raw = dict(raw)
     if url:
         if not transport:
             transport = "http"
         sanitized = validate_mcp_http_url(str(url), server_name=name)
         cleaned = dict(raw)
-        for key in ("url", "serverUrl", "uri"):
+        for key in URL_KEYS:
             if key in cleaned and cleaned[key]:
                 cleaned[key] = sanitized
         return ServerSpec(
@@ -69,33 +198,102 @@ def parse_server(name: str, raw: Any) -> ServerSpec:
             transport=transport if transport else "http",
             url=sanitized,
             headers=headers,
+            source_raw=source_raw,
         )
-    if not command:
+    if command is None or command == "":
         raise ValueError(f"Server {name!r} needs a command or url")
-    args = raw.get("args") or []
-    if not isinstance(args, list):
-        raise ValueError(f"Server {name!r} args must be a list")
+    command_text, args = _normalize_command(name, command, raw.get("args") or [])
     env = raw.get("env")
     env_map = _as_str_dict(env) if isinstance(env, dict) else None
     cwd = raw.get("cwd")
+    launcher = parse_launcher_entry(name, command_text, args)
+    if launcher is not None:
+        inner_raw = dict(launcher)
+        if env_map:
+            inner_raw["env"] = env_map
+        if cwd:
+            inner_raw["cwd"] = cwd
+        inner = parse_server(name, inner_raw)
+        inner.source_raw = source_raw
+        inner.launcher = {
+            "kind": "proxy" if inner.is_http else "stdio",
+            "command": command_text,
+            "args": args,
+        }
+        if headers and inner.is_http and not inner.headers:
+            inner.headers = headers
+        return inner
+    stored = dict(raw)
+    stored["command"] = command_text
+    stored["args"] = args
     return ServerSpec(
         name=name,
-        raw=dict(raw),
+        raw=stored,
         transport="stdio",
-        command=str(command),
-        args=[str(a) for a in args],
+        command=command_text,
+        args=args,
         env=env_map,
         cwd=str(cwd) if cwd else None,
         headers=headers,
+        source_raw=source_raw,
     )
 
 
-def detect_servers_key(data: dict[str, Any]) -> str:
+def get_mapping(data: dict[str, Any], path: tuple[str, ...]) -> dict[str, Any] | None:
+    current: Any = data
+    for key in path:
+        if not isinstance(current, dict):
+            return None
+        current = current.get(key)
+    return current if isinstance(current, dict) else None
+
+
+def ensure_mapping(data: dict[str, Any], path: tuple[str, ...]) -> dict[str, Any]:
+    current: dict[str, Any] = data
+    for key in path:
+        nxt = current.get(key)
+        if not isinstance(nxt, dict):
+            nxt = {}
+            current[key] = nxt
+        current = nxt
+    return current
+
+
+def locate_server_maps(data: dict[str, Any]) -> list[tuple[tuple[str, ...], dict[str, Any]]]:
+    """Return every server map in detection order, skipping empty maps when another map has servers."""
+
+    found: list[tuple[tuple[str, ...], dict[str, Any]]] = []
+    empty: list[tuple[tuple[str, ...], dict[str, Any]]] = []
+
+    def _consider(path: tuple[str, ...], value: Any) -> None:
+        if not isinstance(value, dict):
+            return
+        item = (path, value)
+        if value:
+            found.append(item)
+        else:
+            empty.append(item)
+
     for key in SERVER_MAP_KEYS:
-        if isinstance(data.get(key), dict):
-            return key
-    # Empty or new files default to mcpServers, the most common shape.
-    return "mcpServers"
+        _consider((key,), data.get(key))
+    mcp = data.get("mcp")
+    if isinstance(mcp, dict):
+        _consider(("mcp", "servers"), mcp.get("servers"))
+    projects = data.get("projects")
+    if isinstance(projects, dict):
+        for project_path, project in projects.items():
+            if isinstance(project, dict):
+                _consider(("projects", str(project_path), "mcpServers"), project.get("mcpServers"))
+    if found:
+        return found
+    if empty:
+        return empty[:1]
+    return [(("mcpServers",), {})]
+
+
+def detect_servers_key(data: dict[str, Any]) -> str:
+    maps = locate_server_maps(data)
+    return maps[0][0][-1]
 
 
 def load_config(path: Path, client: str | None = None) -> McpConfig:
@@ -103,12 +301,27 @@ def load_config(path: Path, client: str | None = None) -> McpConfig:
     data = json.loads(text)
     if not isinstance(data, dict):
         raise ValueError(f"{path} must contain a JSON object")
-    key = detect_servers_key(data)
-    raw_servers = data.get(key) or {}
-    if not isinstance(raw_servers, dict):
-        raise ValueError(f"{path} field {key!r} must be an object")
-    servers = {name: parse_server(name, raw) for name, raw in raw_servers.items()}
-    return McpConfig(path=path, data=data, servers_key=key, servers=servers, client=client)
+    maps = locate_server_maps(data)
+    servers: dict[str, ServerSpec] = {}
+    server_paths: dict[str, tuple[str, ...]] = {}
+    for map_path, raw_servers in maps:
+        if not isinstance(raw_servers, dict):
+            raise ValueError(f"{path} field {'.'.join(map_path)!r} must be an object")
+        for name, raw in raw_servers.items():
+            if name in servers:
+                raise ValueError(f"Duplicate server name {name!r} in {path}")
+            servers[name] = parse_server(name, raw)
+            server_paths[name] = map_path
+    primary = maps[0][0]
+    return McpConfig(
+        path=path,
+        data=data,
+        servers_key=primary[-1],
+        servers=servers,
+        client=client,
+        servers_path=primary,
+        server_paths=server_paths,
+    )
 
 
 def resolve_config(config: str | Path | None, client: str | None) -> McpConfig:
@@ -125,8 +338,23 @@ def is_mcptidy_entry(name: str, spec: ServerSpec) -> bool:
     if name == "mcptidy":
         return True
     args = spec.args
-    if spec.command and "mcptidy" in Path(spec.command).name and "serve" in args:
+    command = spec.command or ""
+    command_name = command_basename(command).lower()
+    if command_name.endswith(".exe"):
+        command_name = command_name[:-4]
+    if command and "mcptidy" in command_name and "serve" in args:
         return True
-    if spec.command in {"uvx", "uvx.exe"} and args[:1] == ["mcptidy"] and "serve" in args:
+    if command_name in {"uvx", "uvx.exe"} and args[:1] == ["mcptidy"] and "serve" in args:
         return True
+    source = spec.source_raw or spec.raw
+    source_command = source.get("command")
+    source_args = source.get("args") if isinstance(source.get("args"), list) else []
+    if isinstance(source_command, str):
+        source_name = command_basename(source_command).lower()
+        if source_name.endswith(".exe"):
+            source_name = source_name[:-4]
+        if source_name in {"uvx"} and source_args[:1] == ["mcptidy"] and "serve" in source_args:
+            return True
+        if "mcptidy" in source_name and "serve" in source_args:
+            return True
     return False
