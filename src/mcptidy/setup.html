@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{CSRF_TOKEN}}">
+  <title>mcptidy setup</title>
+  <style>
+    :root {
+      --bg: #12140f;
+      --panel: #1b1e17;
+      --ink: #ece7d8;
+      --muted: #a39c88;
+      --line: #2d3226;
+      --ok: #8fbf6a;
+      --warn: #d7a441;
+      --bad: #d36b5a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 15px/1.45 "IBM Plex Sans", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    header {
+      padding: 20px 24px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; letter-spacing: 0.02em; }
+    p { margin: 0; color: var(--muted); }
+    main { padding: 20px 24px 40px; display: grid; gap: 18px; }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .connected { color: var(--ok); }
+    .needs_key, .needs_oauth, .disconnected { color: var(--warn); }
+    .error { color: var(--bad); }
+    button {
+      background: #2a3320;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .notice {
+      padding: 12px 14px;
+      border: 1px solid var(--warn);
+      border-radius: 10px;
+      background: #2a2416;
+    }
+    .key-form { display: grid; gap: 10px; max-width: 420px; }
+    label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+    input[type="password"] {
+      background: #12140f;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+    }
+    .hidden { display: none; }
+    .empty { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>mcptidy setup</h1>
+    <p>Connect each server from your config. Wrap happens later. Secret values are never shown.</p>
+  </header>
+  <main>
+    <div class="notice" id="limitation"></div>
+    <section>
+      <table>
+        <thead>
+          <tr>
+            <th>Server</th>
+            <th>Transport</th>
+            <th>Auth</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="servers"></tbody>
+      </table>
+      <p class="empty hidden" id="empty">No servers found in this config.</p>
+    </section>
+    <section id="key-panel" class="hidden">
+      <h2 id="key-title">Enter API key</h2>
+      <p>The key is stored in the OS keychain. This is local key entry, not an OAuth login.</p>
+      <form class="key-form" id="key-form">
+        <div id="key-fields"></div>
+        <button type="submit">Save key and connect</button>
+      </form>
+    </section>
+    <p class="error hidden" id="page-error"></p>
+  </main>
+  <script>
+    const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute("content") || "";
+    const serversBody = document.getElementById("servers");
+    const empty = document.getElementById("empty");
+    const limitation = document.getElementById("limitation");
+    const keyPanel = document.getElementById("key-panel");
+    const keyForm = document.getElementById("key-form");
+    const keyFields = document.getElementById("key-fields");
+    const keyTitle = document.getElementById("key-title");
+    const pageError = document.getElementById("page-error");
+    let activeServer = null;
+
+    function el(tag, text, className) {
+      const node = document.createElement(tag);
+      if (text != null) node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    }
+
+    function showError(message) {
+      pageError.textContent = message || "";
+      pageError.classList.toggle("hidden", !message);
+    }
+
+    async function api(path, options) {
+      const opts = Object.assign({ cache: "no-store" }, options || {});
+      opts.headers = Object.assign({ "X-CSRF-Token": csrf }, (options && options.headers) || {});
+      const response = await fetch(path, opts);
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error || ("request failed: " + response.status));
+      }
+      return payload;
+    }
+
+    function render(data) {
+      limitation.textContent = data.limitation || "";
+      serversBody.replaceChildren();
+      const servers = data.servers || [];
+      empty.classList.toggle("hidden", servers.length > 0);
+      servers.forEach((server) => {
+        const row = document.createElement("tr");
+        row.appendChild(el("td", server.name));
+        row.appendChild(el("td", server.transport));
+        row.appendChild(el("td", server.auth));
+        const status = server.status || "disconnected";
+        row.appendChild(el("td", status, status));
+        const action = document.createElement("td");
+        if (status === "connected") {
+          action.appendChild(el("span", "Connected", "connected"));
+        } else {
+          const button = el("button", "Connect");
+          button.type = "button";
+          button.addEventListener("click", () => connect(server));
+          action.appendChild(button);
+        }
+        row.appendChild(action);
+        serversBody.appendChild(row);
+        if (server.error) {
+          const errorRow = document.createElement("tr");
+          const cell = el("td", server.error, "error");
+          cell.colSpan = 5;
+          errorRow.appendChild(cell);
+          serversBody.appendChild(errorRow);
+        }
+      });
+    }
+
+    function openKeyForm(server) {
+      activeServer = server;
+      keyTitle.textContent = "Enter API key for " + server.name;
+      keyFields.replaceChildren();
+      const fields = (server.credential_fields && server.credential_fields.length)
+        ? server.credential_fields
+        : ["key"];
+      fields.forEach((name) => {
+        const label = document.createElement("label");
+        label.appendChild(el("span", name));
+        const input = document.createElement("input");
+        input.type = "password";
+        input.name = name;
+        input.autocomplete = "off";
+        input.required = true;
+        label.appendChild(input);
+        keyFields.appendChild(label);
+      });
+      keyPanel.classList.remove("hidden");
+    }
+
+    async function refresh() {
+      const data = await api("/api/servers");
+      render(data);
+      return data;
+    }
+
+    async function connect(server) {
+      showError("");
+      try {
+        const result = await api("/api/connect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ server: server.name }),
+        });
+        if (result.needs_key || result.status === "needs_key") {
+          openKeyForm(result);
+          await refresh();
+          return;
+        }
+        keyPanel.classList.add("hidden");
+        await refresh();
+      } catch (err) {
+        showError(err.message || String(err));
+      }
+    }
+
+    keyForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!activeServer) return;
+      showError("");
+      const keys = {};
+      Array.from(keyForm.querySelectorAll("input")).forEach((input) => {
+        keys[input.name] = input.value;
+        input.value = "";
+      });
+      try {
+        await api("/api/key", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ server: activeServer.name, keys }),
+        });
+        keyPanel.classList.add("hidden");
+        activeServer = null;
+        await refresh();
+      } catch (err) {
+        showError(err.message || String(err));
+      }
+    });
+
+    refresh().catch((err) => showError(err.message || String(err)));
+  </script>
+</body>
+</html>

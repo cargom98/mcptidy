@@ -121,6 +121,17 @@ def build_parser() -> argparse.ArgumentParser:
     dashboard.add_argument("--port", type=int, default=8787, help="Loopback port (default: 8787)")
     dashboard.add_argument("--no-browser", action="store_true", help="Do not open a browser window")
 
+    setup = sub.add_parser("setup", help="Open a localhost page that lists mcp.json servers and connects each one")
+    _add_config_flags(setup)
+    setup.add_argument(
+        "--profile",
+        default=DEFAULT_PROFILE,
+        help="Profile name used for keychain references (default: default)",
+    )
+    setup.add_argument("--port", type=int, default=8788, help="Loopback port (default: 8788)")
+    setup.add_argument("--timeout", type=float, default=25.0, help="Per-server connect timeout in seconds")
+    setup.add_argument("--no-browser", action="store_true", help="Do not open a browser window")
+
     auth = sub.add_parser("auth", help="Inspect or clear stored OAuth sessions")
     auth_sub = auth.add_subparsers(dest="auth_command", required=True)
     auth_sub.add_parser("status", help="Show stored OAuth targets")
@@ -152,6 +163,8 @@ def main(argv: list[str] | None = None) -> int:
             return _cmd_auth(args)
         if args.command == "dashboard":
             return _cmd_dashboard(args)
+        if args.command == "setup":
+            return _cmd_setup(args)
     except BrokenPipeError:
         return 0
     except Exception as exc:
@@ -267,6 +280,26 @@ def _cmd_dashboard(args: argparse.Namespace) -> int:
     from mcptidy.dashboard import serve_dashboard
 
     serve_dashboard(port=args.port, open_browser=not args.no_browser)
+    return 0
+
+
+def _cmd_setup(args: argparse.Namespace) -> int:
+    from mcptidy.keychain import KeychainUnavailable, assert_secure_keyring
+    from mcptidy.setup import serve_setup
+
+    try:
+        assert_secure_keyring()
+    except KeychainUnavailable as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    serve_setup(
+        config_path=args.config,
+        client=args.client,
+        profile=args.profile,
+        port=args.port,
+        timeout=args.timeout,
+        open_browser=not args.no_browser,
+    )
     return 0
 
 

@@ -267,6 +267,33 @@ class KeyringOAuthStore:
         else:
             delete_secret("oauth-keys")
 
+    def has_tokens_for_url(self, server_url: str) -> bool:
+        """Return True when a stored OAuth secret or remembered target matches ``server_url``.
+
+        Token values are never returned.
+        """
+
+        if not server_url:
+            return False
+        with oauth_store_lock():
+            raw = get_secret("oauth-keys")
+            keys: list[str] = []
+            if raw:
+                try:
+                    loaded = json.loads(raw)
+                except json.JSONDecodeError:
+                    loaded = []
+                if isinstance(loaded, list):
+                    keys = [str(item) for item in loaded]
+            for key in keys:
+                stored_url = _server_url_from_secret(get_secret(_username_for_key(key)))
+                if stored_url == server_url:
+                    return True
+            for target in self._list_targets_unlocked():
+                if get_secret(f"{TARGET_PREFIX}{target}") == server_url:
+                    return True
+            return False
+
     def forget_oauth_for_urls(self, server_urls: set[str]) -> list[str]:
         """Delete OAuth secrets whose stored context matches one of ``server_urls``."""
 
