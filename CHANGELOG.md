@@ -13,6 +13,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- HTTP servers with non-auth headers now start browser OAuth after a 401. A configured `Authorization: Bearer` header still skips OAuth and is sent together with the server's other headers.
+- `--client-id` binds the pre-registered client to the authorization server issuer discovered for the MCP URL, instead of treating the MCP URL itself as the issuer. Omitting `--client-id` still uses Dynamic Client Registration.
 - `wrap` and `unwrap` rewrite `mcp.json` atomically (same-directory temp file, `fsync`, `os.replace`) and set user-only permissions (`0600` on POSIX, a user-only ACL on Windows). Profiles and backups use the same write path. `MCPTIDY_HOME` itself is tightened to `0700` or a user-only ACL.
 - `wrap` and `unwrap` refuse to follow a symlinked config unless the resolved path is passed explicitly.
 - `unwrap` restores from the profile's stored `original` object and reads `backup_path` only when that object is missing and the path resolves inside the backups directory.

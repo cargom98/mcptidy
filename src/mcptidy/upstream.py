@@ -6,12 +6,12 @@ import asyncio
 import os
 import shutil
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from typing import Any
 
 from mcp import Client, StdioServerParameters
-from mcp.client.oauth import BearerAuth, BrowserAuth, RegisteredClient, ServerSettings
+from mcp.client.oauth import BearerAuth, BrowserAuth, Discovery, OAuthSteps, RegisteredClient, StepContext
 
 from mcptidy.catalog import IndexedTool, serialize_listed_tool, tool_from_mcp
 from mcptidy.config import ServerSpec
@@ -45,11 +45,25 @@ def merged_stdio_env(extra: dict[str, str] | None) -> dict[str, str] | None:
     return extra
 
 
-def _header_bearer(headers: dict[str, str]) -> str | None:
+def header_bearer(headers: dict[str, str]) -> str | None:
     for key, value in headers.items():
         if key.lower() == "authorization" and value.lower().startswith("bearer "):
-            return value.split(" ", 1)[1].strip()
+            token = value.split(" ", 1)[1].strip()
+            return token or None
     return None
+
+
+class PreRegisteredClientSteps(OAuthSteps):
+    """Attach a pre-registered client id to the issuer discovered for this MCP server."""
+
+    def __init__(self, client_id: str) -> None:
+        self.client_id = client_id
+
+    async def get_client(self, ctx: StepContext, discovery: Discovery, scopes: Sequence[str], /) -> RegisteredClient:
+        return RegisteredClient(
+            issuer=discovery.authorization_server.issuer,
+            client_id=self.client_id,
+        )
 
 
 def build_http_auth(
@@ -61,7 +75,7 @@ def build_http_auth(
     store: KeyringOAuthStore | None = None,
     open_browser: bool = True,
 ) -> Any:
-    token = _header_bearer(spec.headers)
+    token = header_bearer(spec.headers)
     if token:
         return BearerAuth(token)
     if not oauth:
@@ -71,19 +85,9 @@ def build_http_auth(
     redirect_uri = None
     if redirect_port:
         redirect_uri = f"http://127.0.0.1:{redirect_port}/oauth/{{issuer_hash}}/callback"
-    settings = None
-    if client_id and spec.url:
-        # Pre-registered clients still need an issuer; the SDK discovers it when unset
-        # unless we pass RegisteredClient. For strict servers, client_id is applied via
-        # ServerSettings.client after discovery is not possible without issuer, so we
-        # pass client_id through registration_params as a hint and RegisteredClient
-        # only when the URL itself is the issuer origin. The SDK's DCR path remains
-        # the default.
-        settings = {
-            spec.url: ServerSettings(
-                client=RegisteredClient(issuer=spec.url, client_id=client_id),
-            )
-        }
+    # Discover the authorization server first, then bind --client-id to that issuer.
+    # Omitting --client-id keeps the SDK default: Dynamic Client Registration.
+    steps = PreRegisteredClientSteps(client_id) if client_id else None
     open_url = None
     if not open_browser:
 
@@ -95,7 +99,7 @@ def build_http_auth(
         "mcptidy",
         store=store,
         redirect_uri=redirect_uri,
-        server_settings=settings,
+        steps=steps,
         open_url=open_url,
     )
 
@@ -123,8 +127,9 @@ async def connect_spec(
         client = Client(params, read_timeout_seconds=timeout)
     elif spec.url:
         auth = None
-        if spec.headers and _header_bearer(spec.headers):
-            auth = BearerAuth(_header_bearer(spec.headers) or "")
+        token = header_bearer(spec.headers)
+        if token:
+            auth = BearerAuth(token)
         elif oauth:
             auth = build_http_auth(
                 spec,
@@ -134,17 +139,16 @@ async def connect_spec(
                 store=store,
                 open_browser=open_browser,
             )
-        elif spec.headers:
-            # Non-bearer headers: use a custom transport via httpx2 client.
-            auth = None
+        if spec.headers:
+            try:
+                async with _connected_http_client(spec, timeout, auth) as client:
+                    yield client
+            except Exception as exc:
+                raise UpstreamError(f"{spec.name}: {exc}") from exc
+            return
         client_kwargs: dict[str, Any] = {"read_timeout_seconds": timeout}
         if auth is not None:
             client_kwargs["auth"] = auth
-        if spec.headers and auth is None:
-            client = await _client_with_headers(spec, timeout)
-            async with client:
-                yield client
-            return
         client = Client(spec.url, **client_kwargs)
     else:
         raise UpstreamError(f"{spec.name}: unsupported transport {spec.transport}")
@@ -156,13 +160,18 @@ async def connect_spec(
         raise UpstreamError(f"{spec.name}: {exc}") from exc
 
 
-async def _client_with_headers(spec: ServerSpec, timeout: float) -> Client:
+@asynccontextmanager
+async def _connected_http_client(spec: ServerSpec, timeout: float, auth: Any) -> AsyncIterator[Client]:
     import httpx2
     from mcp.client.streamable_http import streamable_http_client
 
-    http_client = httpx2.AsyncClient(headers=spec.headers, timeout=timeout)
-    transport = streamable_http_client(spec.url or "", http_client=http_client)
-    return Client(transport, read_timeout_seconds=timeout)
+    client_kwargs: dict[str, Any] = {"headers": spec.headers, "timeout": timeout}
+    if auth is not None:
+        client_kwargs["auth"] = auth
+    async with httpx2.AsyncClient(**client_kwargs) as http_client:
+        transport = streamable_http_client(spec.url or "", http_client=http_client)
+        async with Client(transport, read_timeout_seconds=timeout) as client:
+            yield client
 
 
 async def list_all_tools(client: Client) -> list[Any]:
