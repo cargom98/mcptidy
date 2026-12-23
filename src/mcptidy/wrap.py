@@ -9,7 +9,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from mcptidy.config import McpConfig, is_mcptidy_entry, load_config, resolve_config
+from mcptidy.config import (
+    McpConfig,
+    ensure_mapping,
+    get_mapping,
+    is_mcptidy_entry,
+    load_config,
+    resolve_config,
+)
 from mcptidy.paths import (
     backups_dir,
     path_is_under,
@@ -41,18 +48,22 @@ def select_servers(
     only: set[str],
     exclude: set[str],
     tool_counts: dict[str, int] | None = None,
-) -> tuple[list[str], list[str]]:
+) -> tuple[list[str], list[str], dict[str, str]]:
     wrapped: list[str] = []
     kept: list[str] = []
+    reasons: dict[str, str] = {}
     for name, spec in config.servers.items():
         if is_mcptidy_entry(name, spec):
             kept.append(name)
+            reasons[name] = "already the mcptidy gateway entry"
             continue
         if name in exclude:
             kept.append(name)
+            reasons[name] = "excluded by --exclude"
             continue
         if only and name not in only:
             kept.append(name)
+            reasons[name] = "not listed in --only"
             continue
         count = None if tool_counts is None else tool_counts.get(name)
         if only:
@@ -67,7 +78,8 @@ def select_servers(
             wrapped.append(name)
         else:
             kept.append(name)
-    return wrapped, kept
+            reasons[name] = f"{count} tools is below min-tools={min_tools}"
+    return wrapped, kept, reasons
 
 
 def _normalize_mode(mode: str | None) -> str:
@@ -96,6 +108,34 @@ def mcptidy_server_entry(
     return {"command": "uvx", "args": args}
 
 
+def _server_path(config: McpConfig, name: str) -> tuple[str, ...]:
+    return config.server_paths.get(name) or config.servers_path
+
+
+def _mcptidy_target_path(config: McpConfig, wrapped_names: list[str]) -> tuple[str, ...]:
+    paths = {_server_path(config, name) for name in wrapped_names}
+    if paths and all(path[:1] == ("projects",) for path in paths) and len(paths) > 1:
+        return ("mcpServers",)
+    return config.servers_path
+
+
+def format_kept_reasons(kept: list[str], reasons: dict[str, str]) -> str:
+    lines = []
+    for name in kept:
+        reason = reasons.get(name) or "left unwrapped"
+        lines.append(f"  {name}: {reason}")
+    if not lines:
+        return ""
+    return "Left out:\n" + "\n".join(lines)
+
+
+def _profile_missing_message(profile: str) -> str:
+    return (
+        f"This config already contains an mcptidy entry, but profile {profile!r} was not found. "
+        "Run unwrap first, or restore that profile so wrap can add newly listed servers."
+    )
+
+
 def build_wrapped_config(
     config: McpConfig,
     wrapped_names: list[str],
@@ -107,9 +147,14 @@ def build_wrapped_config(
     mode: str = DEFAULT_SEARCH_MODE,
 ) -> dict[str, Any]:
     new_data = json.loads(json.dumps(config.data))
-    servers = dict(new_data.get(config.servers_key) or {})
     for name in wrapped_names:
+        path = _server_path(config, name)
+        servers = dict(get_mapping(new_data, path) or {})
         servers.pop(name, None)
+        ensure_mapping(new_data, path).clear()
+        ensure_mapping(new_data, path).update(servers)
+    target = _mcptidy_target_path(config, wrapped_names)
+    servers = dict(get_mapping(new_data, target) or {})
     servers["mcptidy"] = mcptidy_server_entry(
         profile,
         require_search=require_search,
@@ -117,7 +162,8 @@ def build_wrapped_config(
         monitor_no_query=monitor_no_query,
         mode=mode,
     )
-    new_data[config.servers_key] = servers
+    ensure_mapping(new_data, target).clear()
+    ensure_mapping(new_data, target).update(servers)
     return new_data
 
 
@@ -187,6 +233,8 @@ async def count_tools_for_wrap(config: McpConfig) -> dict[str, int]:
         if is_mcptidy_entry(name, spec):
             continue
         try:
+            # parse_server already replaced launcher entries with the inner server,
+            # so this never starts a fastmcp-apikey-oauth process.
             indexed, _raw = await fetch_server_tools(spec, oauth=spec.is_http)
             counts[name] = len(indexed)
         except (UpstreamError, Exception):
@@ -212,17 +260,31 @@ async def wrap_config(
 ) -> dict[str, Any]:
     config = resolve_config(config_path, client)
     _require_config_path(config.path)
-    if any(is_mcptidy_entry(name, spec) for name, spec in config.servers.items()):
-        raise RuntimeError("This config already contains an mcptidy entry. Run unwrap first.")
+    already_wrapped = any(is_mcptidy_entry(name, spec) for name, spec in config.servers.items())
+    existing_profile: dict[str, Any] | None = None
+    if already_wrapped:
+        try:
+            existing_profile = load_profile(profile)
+        except FileNotFoundError as exc:
+            raise RuntimeError(_profile_missing_message(profile)) from exc
     counts = tool_counts
     if counts is None and not only:
         counts = await count_tools_for_wrap(config)
-    wrapped, kept = select_servers(
+    wrapped, kept, reasons = select_servers(
         config, min_tools=min_tools, only=only, exclude=exclude, tool_counts=counts
     )
+    kept_visible = [name for name in kept if name != "mcptidy"]
     if not wrapped:
+        detail = format_kept_reasons(kept, reasons)
+        if already_wrapped:
+            raise RuntimeError(
+                "This config already contains an mcptidy entry and no newly listed servers met the wrap criteria. "
+                "Run unwrap first if you want to rebuild the wrap from scratch."
+                + (f"\n{detail}" if detail else "")
+            )
         raise RuntimeError(
             f"No servers met the wrap criteria (min-tools={min_tools}). Nothing to change."
+            + (f"\n{detail}" if detail else "")
         )
     monitor_enabled = bool(monitor or monitor_no_query)
     search_mode = _normalize_mode(mode)
@@ -241,24 +303,77 @@ async def wrap_config(
         "config": str(config.path),
         "profile": profile,
         "wrapped": wrapped,
-        "kept": [name for name in kept if name != "mcptidy"],
+        "kept": kept_visible,
+        "kept_reasons": {name: reasons[name] for name in kept if name in reasons},
         "dry_run": dry_run,
         "diff": render_diff(before, after, config.path),
         "mcp_json": new_data,
         "tool_counts": counts or {},
+        "rewrapped": already_wrapped,
     }
     if dry_run:
+        return result
+    wrapped_servers = {name: dict(config.servers[name].raw) for name in wrapped}
+    launcher_servers = {
+        name: dict(config.servers[name].source_raw)
+        for name in wrapped
+        if config.servers[name].launcher
+    }
+    if existing_profile is not None:
+        previous_wrapped = existing_profile.get("wrapped_servers") or {}
+        if isinstance(previous_wrapped, dict):
+            merged = dict(previous_wrapped)
+            merged.update(wrapped_servers)
+            wrapped_servers = merged
+        previous_launchers = existing_profile.get("launcher_servers") or {}
+        if isinstance(previous_launchers, dict):
+            merged_launchers = dict(previous_launchers)
+            merged_launchers.update(launcher_servers)
+            launcher_servers = merged_launchers
+        original = existing_profile.get("original")
+        if not isinstance(original, dict):
+            original = config.data
+        else:
+            original = json.loads(json.dumps(original))
+            for name in wrapped:
+                path = _server_path(config, name)
+                mapping = ensure_mapping(original, path)
+                mapping[name] = dict(config.servers[name].source_raw or config.servers[name].raw)
+        backup = backup_config(config)
+        payload = dict(existing_profile)
+        payload.update(
+            {
+                "backup_path": str(backup),
+                "original": original,
+                "wrapped_servers": wrapped_servers,
+                "launcher_servers": launcher_servers,
+                "kept_servers": kept_visible,
+                "min_tools": min_tools,
+                "require_search": require_search,
+                "monitor": monitor_enabled,
+                "monitor_no_query": bool(monitor_no_query),
+                "mode": search_mode,
+                "servers_key": config.servers_key,
+                "servers_path": list(config.servers_path),
+            }
+        )
+        save_profile(profile, payload)
+        write_config_file(config.path, after)
+        result["backup_path"] = str(backup)
+        result["profile_path"] = str(profile_path(profile))
         return result
     backup = backup_config(config)
     payload = {
         "name": profile,
         "config_path": str(config.path.resolve()),
         "servers_key": config.servers_key,
+        "servers_path": list(config.servers_path),
         "client": config.client,
         "created_at": datetime.now(UTC).isoformat(),
         "backup_path": str(backup),
         "original": config.data,
-        "wrapped_servers": {name: config.servers[name].raw for name in wrapped},
+        "wrapped_servers": wrapped_servers,
+        "launcher_servers": launcher_servers,
         "kept_servers": result["kept"],
         "min_tools": min_tools,
         "require_search": require_search,
@@ -300,14 +415,19 @@ def unwrap_config(
     loaded = load_config(target)
     if "mcptidy" in loaded.servers:
         data = loaded.data
-        servers = dict(data.get(loaded.servers_key) or {})
+        path = loaded.server_paths.get("mcptidy") or loaded.servers_path
+        servers = dict(get_mapping(data, path) or {})
         servers.pop("mcptidy", None)
-        data[loaded.servers_key] = servers
+        mapping = ensure_mapping(data, path)
+        mapping.clear()
+        mapping.update(servers)
         write_config_file(target, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    restored_path = tuple(payload.get("servers_path") or ()) or (payload.get("servers_key") or "mcpServers",)
+    restored_map = get_mapping(original, restored_path) or {}
     return {
         "config": str(target),
         "profile": profile,
-        "restored_servers": list((original.get(payload.get("servers_key") or "mcpServers") or {}).keys()),
+        "restored_servers": list(restored_map.keys()),
     }
 
 

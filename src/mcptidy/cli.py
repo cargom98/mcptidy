@@ -185,15 +185,24 @@ async def _cmd_wrap(args: argparse.Namespace) -> int:
         monitor_no_query=args.monitor_no_query,
         mode=args.mode,
     )
+    from mcptidy.wrap import format_kept_reasons
+
+    reasons = result.get("kept_reasons") or {}
+    kept_text = format_kept_reasons(list(reasons) or list(result["kept"]), reasons)
     if args.dry_run:
         sys.stdout.write(result["diff"] or "(no diff)\n")
         sys.stdout.write("\nResulting mcp.json:\n")
         sys.stdout.write(json.dumps(result["mcp_json"], indent=2, ensure_ascii=False) + "\n")
+        if kept_text:
+            sys.stdout.write("\n" + kept_text + "\n")
         return 0
-    print(f"Wrapped {', '.join(result['wrapped'])} using profile {result['profile']!r}.")
+    action = "Added" if result.get("rewrapped") else "Wrapped"
+    print(f"{action} {', '.join(result['wrapped'])} using profile {result['profile']!r}.")
     print(f"Backup: {result['backup_path']}")
     print(f"Profile: {result['profile_path']}")
-    if result["kept"]:
+    if kept_text:
+        print(kept_text)
+    elif result["kept"]:
         print(f"Left unwrapped: {', '.join(result['kept'])}")
     print("Restart your MCP client so it picks up the new mcp.json.")
     return 0

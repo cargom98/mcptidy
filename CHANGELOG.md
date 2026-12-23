@@ -7,6 +7,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- `wrap` and config loading now read `mcpServers`, VS Code `servers`, `mcp_servers`, `mcp.servers`, and Claude Code `projects.<path>.mcpServers`. HTTP entries may use `url`, `serverUrl`, `uri`, or `httpUrl`.
+- A `command` given as a list is treated as the executable plus its leading arguments, instead of the list's text form.
+- fastmcp-apikey-oauth `stdio` and `proxy` launcher entries are recognized as credential wrappers. Wrap counts and stores the server behind the launcher, and does not start the launcher as a process between mcptidy and that server.
+- `wrap` can add newly listed servers to an existing wrap when the matching profile is present. `wrap --dry-run` prints why each left-out server was skipped.
+
 ## [0.3.2] - 2026-12-23
 
 ### Changed
