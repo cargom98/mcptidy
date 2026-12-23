@@ -183,7 +183,7 @@ Default ranking is **hybrid**. BM25 still uses `snake_case` / `camelCase` splitt
 | `mcptidy unwrap [--profile NAME]` | Restore the original config. Secret values stay in the OS keychain; restored `env` and `headers` keep keychain references. |
 | `mcptidy serve --profile NAME [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | Stdio proxy used by the rewritten `mcp.json`. Hybrid ranking, search-first mode, and monitoring are on by default. Search-first mode rejects undiscovered `call_tool` names. Monitoring records local usage events. |
 | `mcptidy proxy URL [--client-id ID] [--redirect-port PORT] [--name SLUG] [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | One remote HTTP/OAuth server over stdio. Hybrid ranking, search-first mode, and monitoring are on by default. |
-| `mcptidy setup [--config PATH] [--profile NAME] [--port N] [--no-browser]` | Localhost setup page at `http://127.0.0.1:8788/` by default. Lists servers from the user's config and connects each one. |
+| `mcptidy setup [--config PATH] [--profile NAME] [--port N] [--no-browser]` | Localhost setup page at `http://127.0.0.1:8788/` by default. Lists servers from the user's config, connects each one, and lets the user enable servers and tools before wrap. |
 | `mcptidy dashboard [--port N] [--no-browser]` | Localhost usage dashboard at `http://127.0.0.1:8787/` by default. |
 | `mcptidy auth status` / `mcptidy auth logout TARGET` | Inspect stored OAuth targets, or delete one target's keychain secrets. Other targets stay signed in. |
 | `mcptidy --verbose` / `-v` | Debug logging. OAuth may then print the full authorize URL, including `state`. |

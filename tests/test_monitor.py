@@ -323,6 +323,10 @@ def test_serve_and_proxy_pass_monitor(monkeypatch):
 
     monkeypatch.setattr("mcptidy.runtime.run_stdio", fake_run)
     monkeypatch.setattr("mcptidy.runtime.servers_from_profile", lambda profile: {})
+    monkeypatch.setattr(
+        "mcptidy.runtime.selection_from_profile",
+        lambda profile: type("Selection", (), {"enabled_tools": None, "disabled_tools": {}})(),
+    )
     assert main(["serve", "--profile", "default", "--monitor"]) == 0
     assert main(["serve", "--profile", "default", "--monitor-no-query"]) == 0
     assert main(["proxy", "https://example.com/mcp", "--no-oauth", "--monitor"]) == 0

@@ -28,6 +28,7 @@
       border-bottom: 1px solid var(--line);
     }
     h1 { margin: 0 0 8px; font-size: 22px; letter-spacing: 0.02em; }
+    h2 { margin: 0 0 8px; font-size: 16px; }
     p { margin: 0; color: var(--muted); }
     main { padding: 20px 24px 40px; display: grid; gap: 18px; }
     section {
@@ -68,12 +69,16 @@
     }
     .hidden { display: none; }
     .empty { color: var(--muted); }
+    .tools { display: grid; gap: 6px; margin: 8px 0 14px 18px; }
+    .tool-row, .server-toggle { display: flex; gap: 8px; align-items: center; color: var(--ink); }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    .ok { color: var(--ok); }
   </style>
 </head>
 <body>
   <header>
     <h1>mcptidy setup</h1>
-    <p>Connect each server from your config. Wrap happens later. Secret values are never shown.</p>
+    <p>Connect each server, choose enabled servers and tools, then wrap. Secret values are never shown.</p>
   </header>
   <main>
     <div class="notice" id="limitation"></div>
@@ -91,6 +96,16 @@
         <tbody id="servers"></tbody>
       </table>
       <p class="empty hidden" id="empty">No servers found in this config.</p>
+    </section>
+    <section id="select-panel" class="hidden">
+      <h2>Enabled servers and tools</h2>
+      <p>The saved selection decides what wrap includes. A small server stays wrapped when you enable it.</p>
+      <div id="selection"></div>
+      <div class="actions">
+        <button type="button" id="save-selection">Save selection</button>
+        <button type="button" id="wrap-selection">Wrap enabled servers</button>
+      </div>
+      <p class="ok hidden" id="wrap-status"></p>
     </section>
     <section id="key-panel" class="hidden">
       <h2 id="key-title">Enter API key</h2>
@@ -112,7 +127,13 @@
     const keyFields = document.getElementById("key-fields");
     const keyTitle = document.getElementById("key-title");
     const pageError = document.getElementById("page-error");
+    const selectPanel = document.getElementById("select-panel");
+    const selectionRoot = document.getElementById("selection");
+    const saveButton = document.getElementById("save-selection");
+    const wrapButton = document.getElementById("wrap-selection");
+    const wrapStatus = document.getElementById("wrap-status");
     let activeServer = null;
+    let latest = null;
 
     function el(tag, text, className) {
       const node = document.createElement(tag);
@@ -137,7 +158,66 @@
       return payload;
     }
 
+    function renderSelection(data) {
+      selectionRoot.replaceChildren();
+      const servers = (data.servers || []).filter((server) => (server.tools || []).length > 0);
+      selectPanel.classList.toggle("hidden", servers.length === 0);
+      servers.forEach((server) => {
+        const block = document.createElement("div");
+        const toggle = document.createElement("label");
+        toggle.className = "server-toggle";
+        const serverBox = document.createElement("input");
+        serverBox.type = "checkbox";
+        serverBox.checked = server.enabled !== false;
+        serverBox.dataset.server = server.name;
+        serverBox.className = "server-enabled";
+        toggle.appendChild(serverBox);
+        toggle.appendChild(el("span", server.name + " (" + (server.tools || []).length + " tools)"));
+        block.appendChild(toggle);
+        const tools = document.createElement("div");
+        tools.className = "tools";
+        (server.tools || []).forEach((tool) => {
+          const row = document.createElement("label");
+          row.className = "tool-row";
+          const box = document.createElement("input");
+          box.type = "checkbox";
+          box.checked = tool.enabled !== false;
+          box.dataset.server = server.name;
+          box.dataset.tool = tool.name;
+          box.className = "tool-enabled";
+          row.appendChild(box);
+          row.appendChild(el("span", tool.name));
+          tools.appendChild(row);
+        });
+        block.appendChild(tools);
+        selectionRoot.appendChild(block);
+      });
+      wrapButton.disabled = Boolean(data.wrapped);
+      if (data.wrapped) {
+        wrapStatus.textContent = "Wrapped. Restart the MCP client so it uses the single mcptidy entry.";
+        wrapStatus.classList.remove("hidden");
+      }
+    }
+
+    function currentSelection() {
+      const enabledServers = [];
+      const enabledTools = {};
+      Array.from(selectionRoot.querySelectorAll(".server-enabled")).forEach((box) => {
+        const server = box.dataset.server;
+        enabledTools[server] = [];
+        if (box.checked) enabledServers.push(server);
+      });
+      Array.from(selectionRoot.querySelectorAll(".tool-enabled")).forEach((box) => {
+        if (!box.checked) return;
+        const server = box.dataset.server;
+        if (!enabledTools[server]) enabledTools[server] = [];
+        enabledTools[server].push(box.dataset.tool);
+      });
+      return { enabled_servers: enabledServers, enabled_tools: enabledTools };
+    }
+
     function render(data) {
+      latest = data;
       limitation.textContent = data.limitation || "";
       serversBody.replaceChildren();
       const servers = data.servers || [];
@@ -168,6 +248,7 @@
           serversBody.appendChild(errorRow);
         }
       });
+      renderSelection(data);
     }
 
     function openKeyForm(server) {
@@ -234,6 +315,41 @@
         });
         keyPanel.classList.add("hidden");
         activeServer = null;
+        await refresh();
+      } catch (err) {
+        showError(err.message || String(err));
+      }
+    });
+
+    saveButton.addEventListener("click", async () => {
+      showError("");
+      try {
+        await api("/api/selection", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(currentSelection()),
+        });
+        await refresh();
+      } catch (err) {
+        showError(err.message || String(err));
+      }
+    });
+
+    wrapButton.addEventListener("click", async () => {
+      showError("");
+      try {
+        await api("/api/selection", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(currentSelection()),
+        });
+        const wrapped = await api("/api/wrap", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        wrapStatus.textContent = "Wrapped " + (wrapped.wrapped || []).join(", ") + ". Restart the MCP client.";
+        wrapStatus.classList.remove("hidden");
         await refresh();
       } catch (err) {
         showError(err.message || String(err));

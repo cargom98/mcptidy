@@ -57,6 +57,7 @@ def select_servers(
     only: set[str],
     exclude: set[str],
     tool_counts: dict[str, int] | None = None,
+    keep_unselected: bool = True,
 ) -> tuple[list[str], list[str], dict[str, str]]:
     wrapped: list[str] = []
     kept: list[str] = []
@@ -71,8 +72,11 @@ def select_servers(
             reasons[name] = "excluded by --exclude"
             continue
         if only and name not in only:
-            kept.append(name)
-            reasons[name] = "not listed in --only"
+            if keep_unselected:
+                kept.append(name)
+                reasons[name] = "not listed in --only"
+            else:
+                reasons[name] = "not enabled in the saved setup selection"
             continue
         count = None if tool_counts is None else tool_counts.get(name)
         if only:
@@ -154,15 +158,16 @@ def build_wrapped_config(
     monitor: bool = DEFAULT_MONITOR,
     monitor_no_query: bool = False,
     mode: str = DEFAULT_SEARCH_MODE,
+    drop_names: list[str] | None = None,
 ) -> dict[str, Any]:
     new_data = json.loads(json.dumps(config.data))
-    for name in wrapped_names:
+    for name in [*wrapped_names, *(drop_names or [])]:
         path = _server_path(config, name)
         servers = dict(get_mapping(new_data, path) or {})
         servers.pop(name, None)
         ensure_mapping(new_data, path).clear()
         ensure_mapping(new_data, path).update(servers)
-    target = _mcptidy_target_path(config, wrapped_names)
+    target = _mcptidy_target_path(config, [*wrapped_names, *(drop_names or [])])
     servers = dict(get_mapping(new_data, target) or {})
     servers["mcptidy"] = mcptidy_server_entry(
         profile,
@@ -190,6 +195,75 @@ def save_profile(profile: str, payload: dict[str, Any]) -> Path:
     path = profile_path(profile)
     write_private_file(path, json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
     return path
+
+
+def _clean_name_list(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    names: list[str] = []
+    seen: set[str] = set()
+    for item in value:
+        name = str(item).strip()
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        names.append(name)
+    return names
+
+
+def _clean_enabled_tools(value: Any) -> dict[str, list[str]]:
+    if not isinstance(value, dict):
+        return {}
+    cleaned: dict[str, list[str]] = {}
+    for server, tools in value.items():
+        name = str(server).strip()
+        if not name:
+            continue
+        cleaned[name] = _clean_name_list(tools if isinstance(tools, list) else [])
+    return cleaned
+
+
+def selection_fields_from_payload(payload: dict[str, Any] | None) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        return {}
+    fields: dict[str, Any] = {}
+    if "enabled_servers" in payload:
+        fields["enabled_servers"] = _clean_name_list(payload.get("enabled_servers"))
+    if "enabled_tools" in payload:
+        fields["enabled_tools"] = _clean_enabled_tools(payload.get("enabled_tools"))
+    if "server_tools" in payload and isinstance(payload.get("server_tools"), dict):
+        fields["server_tools"] = payload["server_tools"]
+    if payload.get("selection_saved"):
+        fields["selection_saved"] = True
+    return fields
+
+
+def merge_selection_fields(
+    payload: dict[str, Any],
+    *,
+    existing: dict[str, Any] | None = None,
+    enabled_servers: list[str] | None = None,
+    enabled_tools: dict[str, list[str]] | None = None,
+    server_tools: dict[str, Any] | None = None,
+    selection_saved: bool | None = None,
+) -> dict[str, Any]:
+    merged = dict(payload)
+    source = existing if isinstance(existing, dict) else {}
+    if enabled_servers is not None:
+        merged["enabled_servers"] = _clean_name_list(enabled_servers)
+    elif "enabled_servers" in source:
+        merged["enabled_servers"] = _clean_name_list(source.get("enabled_servers"))
+    if enabled_tools is not None:
+        merged["enabled_tools"] = _clean_enabled_tools(enabled_tools)
+    elif "enabled_tools" in source:
+        merged["enabled_tools"] = _clean_enabled_tools(source.get("enabled_tools"))
+    if server_tools is not None:
+        merged["server_tools"] = server_tools
+    elif isinstance(source.get("server_tools"), dict):
+        merged["server_tools"] = source["server_tools"]
+    if selection_saved is True or source.get("selection_saved"):
+        merged["selection_saved"] = True
+    return merged
 
 
 def load_profile(profile: str) -> dict[str, Any]:
@@ -297,6 +371,11 @@ async def wrap_config(
     monitor: bool = DEFAULT_MONITOR,
     monitor_no_query: bool = False,
     mode: str = DEFAULT_SEARCH_MODE,
+    keep_unselected: bool = True,
+    enabled_servers: list[str] | None = None,
+    enabled_tools: dict[str, list[str]] | None = None,
+    server_tools: dict[str, Any] | None = None,
+    selection_saved: bool | None = None,
 ) -> dict[str, Any]:
     config = resolve_config(config_path, client)
     _require_config_path(config.path)
@@ -307,12 +386,27 @@ async def wrap_config(
             existing_profile = load_profile(profile)
         except FileNotFoundError as exc:
             raise RuntimeError(_profile_missing_message(profile)) from exc
+    else:
+        try:
+            existing_profile = load_profile(profile)
+        except FileNotFoundError:
+            existing_profile = None
     counts = tool_counts
     if counts is None and not only:
         counts = await count_tools_for_wrap(config)
     wrapped, kept, reasons = select_servers(
-        config, min_tools=min_tools, only=only, exclude=exclude, tool_counts=counts
+        config,
+        min_tools=min_tools,
+        only=only,
+        exclude=exclude,
+        tool_counts=counts,
+        keep_unselected=keep_unselected,
     )
+    drop_names = [
+        name
+        for name, spec in config.servers.items()
+        if not keep_unselected and name not in wrapped and not is_mcptidy_entry(name, spec)
+    ]
     kept_visible = [name for name in kept if name != "mcptidy"]
     if not wrapped:
         detail = format_kept_reasons(kept, reasons)
@@ -336,6 +430,7 @@ async def wrap_config(
         monitor=monitor_enabled,
         monitor_no_query=monitor_no_query,
         mode=search_mode,
+        drop_names=drop_names,
     )
     before = config.path.read_text(encoding="utf-8")
     after = json.dumps(new_data, indent=2, ensure_ascii=False) + "\n"
@@ -359,7 +454,7 @@ async def wrap_config(
         for name in wrapped
         if config.servers[name].launcher
     }
-    if existing_profile is not None:
+    if already_wrapped and existing_profile is not None:
         previous_wrapped = existing_profile.get("wrapped_servers") or {}
         if isinstance(previous_wrapped, dict):
             merged = dict(previous_wrapped)
@@ -412,6 +507,14 @@ async def wrap_config(
                 "servers_path": list(config.servers_path),
             }
         )
+        payload = merge_selection_fields(
+            payload,
+            existing=existing_profile,
+            enabled_servers=enabled_servers,
+            enabled_tools=enabled_tools,
+            server_tools=server_tools,
+            selection_saved=selection_saved,
+        )
         save_profile(profile, payload)
         write_config_file(config.path, after)
         result["backup_path"] = str(backup)
@@ -447,6 +550,14 @@ async def wrap_config(
         "monitor_no_query": bool(monitor_no_query),
         "mode": search_mode,
     }
+    payload = merge_selection_fields(
+        payload,
+        existing=existing_profile,
+        enabled_servers=enabled_servers,
+        enabled_tools=enabled_tools,
+        server_tools=server_tools,
+        selection_saved=selection_saved,
+    )
     save_profile(profile, payload)
     write_config_file(config.path, after)
     result["backup_path"] = str(backup)
