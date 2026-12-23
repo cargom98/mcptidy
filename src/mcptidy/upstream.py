@@ -1,4 +1,4 @@
-"""Connect to upstream MCP servers over stdio or Streamable HTTP."""
+"""Connect to upstream MCP servers over stdio, Streamable HTTP, or legacy SSE."""
 
 from __future__ import annotations
 
@@ -8,12 +8,13 @@ import shutil
 import sys
 import webbrowser
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Any
 
 from mcp import Client, StdioServerParameters
 from mcp.client.oauth import BearerAuth, BrowserAuth, Discovery, OAuthSteps, RegisteredClient, StepContext
 
+from mcptidy.auth_detect import exception_indicates_http_auth, probe_http_auth_challenge
 from mcptidy.catalog import BoundListedTool, IndexedTool, bound_listed_tool, serialize_listed_tool, tool_from_mcp
 from mcptidy.config import ServerSpec
 from mcptidy.keychain import assert_secure_keyring
@@ -25,6 +26,10 @@ from mcptidy.redact import redact_upstream_error
 log = get_logger("mcptidy.upstream")
 
 DEFAULT_TIMEOUT = 25.0
+# Long-lived serve sessions can sit idle between tool calls. Legacy SSE uses this
+# as the gap allowed between events, so keep it well above a typical idle period.
+SSE_READ_TIMEOUT = 3600.0
+_SSE_TRANSPORTS = frozenset({"sse"})
 
 
 class UpstreamError(Exception):
@@ -120,6 +125,25 @@ def build_http_auth(
     )
 
 
+def preferred_http_transport(spec: ServerSpec) -> str:
+    """Return the first HTTP transport to try for this server."""
+
+    if spec.transport in _SSE_TRANSPORTS:
+        return "sse"
+    return "streamable-http"
+
+
+def fallback_http_transport(transport: str) -> str:
+    return "streamable-http" if transport == "sse" else "sse"
+
+
+def _client_kwargs(timeout: float, message_handler: Any | None) -> dict[str, Any]:
+    kwargs: dict[str, Any] = {"read_timeout_seconds": timeout}
+    if message_handler is not None:
+        kwargs["message_handler"] = message_handler
+    return kwargs
+
+
 @asynccontextmanager
 async def connect_spec(
     spec: ServerSpec,
@@ -130,6 +154,7 @@ async def connect_spec(
     redirect_port: int | None = None,
     store: KeyringOAuthStore | None = None,
     open_browser: bool = True,
+    message_handler: Any | None = None,
 ) -> AsyncIterator[Client]:
     if spec.transport == "stdio":
         if not spec.command:
@@ -140,53 +165,133 @@ async def connect_spec(
             env=stdio_env(spec.env),
             cwd=spec.cwd,
         )
-        client = Client(params, read_timeout_seconds=timeout)
-    elif spec.url:
-        auth = None
-        token = header_bearer(spec.headers)
-        if token:
-            auth = BearerAuth(token)
-        elif oauth:
-            auth = build_http_auth(
-                spec,
-                oauth=True,
-                client_id=client_id,
-                redirect_port=redirect_port,
-                store=store,
-                open_browser=open_browser,
-            )
-        if spec.headers:
-            try:
-                async with _connected_http_client(spec, timeout, auth) as client:
-                    yield client
-            except Exception as exc:
-                raise UpstreamError(f"{spec.name}: {exc}") from exc
-            return
-        client_kwargs: dict[str, Any] = {"read_timeout_seconds": timeout}
-        if auth is not None:
-            client_kwargs["auth"] = auth
-        client = Client(spec.url, **client_kwargs)
-    else:
+        client = Client(params, **_client_kwargs(timeout, message_handler))
+        try:
+            async with client:
+                yield client
+        except Exception as exc:
+            raise UpstreamError(f"{spec.name}: {redact_upstream_error(str(exc))}") from exc
+        return
+    if not spec.url:
         raise UpstreamError(f"{spec.name}: unsupported transport {spec.transport}")
 
+    auth = None
+    token = header_bearer(spec.headers)
+    if token:
+        auth = BearerAuth(token)
+    elif oauth:
+        auth = build_http_auth(
+            spec,
+            oauth=True,
+            client_id=client_id,
+            redirect_port=redirect_port,
+            store=store,
+            open_browser=open_browser,
+        )
     try:
-        async with client:
+        async with _connected_http_client(
+            spec,
+            timeout,
+            auth,
+            message_handler=message_handler,
+        ) as client:
             yield client
     except Exception as exc:
         raise UpstreamError(f"{spec.name}: {redact_upstream_error(str(exc))}") from exc
 
 
 @asynccontextmanager
-async def _connected_http_client(spec: ServerSpec, timeout: float, auth: Any) -> AsyncIterator[Client]:
+async def _connected_http_client(
+    spec: ServerSpec,
+    timeout: float,
+    auth: Any,
+    *,
+    message_handler: Any | None = None,
+) -> AsyncIterator[Client]:
+    preferred = preferred_http_transport(spec)
+    fallback = fallback_http_transport(preferred)
+    stack = AsyncExitStack()
+    try:
+        try:
+            client = await stack.enter_async_context(
+                _open_http_transport(spec, timeout, auth, preferred, message_handler)
+            )
+        except Exception as first:
+            await stack.aclose()
+            stack = AsyncExitStack()
+            if exception_indicates_http_auth(first):
+                raise
+            # mcp 2.x often wraps a 401 as a TaskGroup error. Probe before treating
+            # that as a transport mismatch, so Streamable HTTP OAuth is not retried as SSE.
+            if spec.url and await probe_http_auth_challenge(
+                spec.url,
+                timeout=min(timeout, 5.0),
+                headers=spec.headers or None,
+            ):
+                raise
+            log.info(
+                "%s %s connect failed (%s); trying %s",
+                spec.name,
+                preferred,
+                redact_upstream_error(str(first)),
+                fallback,
+            )
+            try:
+                client = await stack.enter_async_context(
+                    _open_http_transport(spec, timeout, auth, fallback, message_handler)
+                )
+            except Exception as second:
+                raise RuntimeError(
+                    f"{preferred} failed ({redact_upstream_error(str(first))}); "
+                    f"{fallback} fallback failed ({redact_upstream_error(str(second))})"
+                ) from second
+            log.info("%s connected with %s after %s failed", spec.name, fallback, preferred)
+        yield client
+    finally:
+        await stack.aclose()
+
+
+@asynccontextmanager
+async def _open_http_transport(
+    spec: ServerSpec,
+    timeout: float,
+    auth: Any,
+    transport_name: str,
+    message_handler: Any | None,
+) -> AsyncIterator[Client]:
     import httpx2
+    from mcp.client.sse import sse_client
     from mcp.client.streamable_http import streamable_http_client
 
-    client_kwargs: dict[str, Any] = {"headers": spec.headers, "timeout": timeout}
+    url = spec.url or ""
+    client_kwargs = _client_kwargs(timeout, message_handler)
+    if transport_name == "sse":
+        sse_kwargs: dict[str, Any] = {
+            "timeout": timeout,
+            "sse_read_timeout": max(timeout, SSE_READ_TIMEOUT),
+        }
+        if spec.headers:
+            sse_kwargs["headers"] = spec.headers
+        if auth is not None:
+            sse_kwargs["auth"] = auth
+        async with Client(sse_client(url, **sse_kwargs), **client_kwargs) as client:
+            yield client
+        return
+
+    needs_custom_http = bool(spec.headers) or auth is not None
+    if not needs_custom_http:
+        async with Client(url, **client_kwargs) as client:
+            yield client
+        return
+
+    http_kwargs: dict[str, Any] = {"timeout": timeout}
+    if spec.headers:
+        http_kwargs["headers"] = spec.headers
     if auth is not None:
-        client_kwargs["auth"] = auth
-    async with httpx2.AsyncClient(**client_kwargs) as http_client:
-        transport = streamable_http_client(spec.url or "", http_client=http_client)
-        async with Client(transport, read_timeout_seconds=timeout) as client:
+        http_kwargs["auth"] = auth
+    async with httpx2.AsyncClient(**http_kwargs) as http_client:
+        transport = streamable_http_client(url, http_client=http_client)
+        async with Client(transport, **client_kwargs) as client:
             yield client
 
 
@@ -195,6 +300,7 @@ async def list_all_tools(
     *,
     max_tools: int = MAX_TOOLS_PER_SERVER,
     max_pages: int = MAX_LIST_PAGES,
+    refresh: bool = False,
 ) -> list[BoundListedTool]:
     """List upstream tools with page, count, and per-tool size caps."""
 
@@ -211,7 +317,10 @@ async def list_all_tools(
             truncated = True
             break
         pages += 1
-        result = await client.list_tools(cursor=cursor)
+        list_kwargs: dict[str, Any] = {"cursor": cursor}
+        if refresh:
+            list_kwargs["cache_mode"] = "refresh"
+        result = await client.list_tools(**list_kwargs)
         page_tools = list(getattr(result, "tools", None) or [])
         for index, raw in enumerate(page_tools):
             if len(tools) >= tool_limit:

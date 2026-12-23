@@ -12,6 +12,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `mcptidy setup` serves a localhost page that lists servers from `mcp.json` and connects each one before wrap. No-auth servers connect directly, API-key servers use a local key-entry page, and OAuth servers use the existing browser PKCE flow. Keys and tokens stay in the OS keychain. A previously saved mcptidy API key or OAuth token is reused. A key saved only by fastmcp-apikey-oauth is not reused, because that package has no supported public keychain read API.
 - After Connect, the setup page lists each server's real tools. The user can enable or disable servers and individual tools. That selection is stored in the profile and survives a restart. Wrap then follows the saved selection, including an enabled server with fewer than 15 tools, and rewrites `mcp.json` to the single mcptidy entry. `search_tools` returns only enabled tools from enabled servers, and `call_tool` refuses a disabled tool called by name.
 - `serve` reads API-key credential references from the wrap profile at connect time. A stdio key is injected into the child environment, and an HTTP key is sent as the configured header. Missing keychain entries or a missing key stop that server with a clear error and write no plaintext secret file.
+- `serve` refreshes a wrapped server's tools when that server sends `notifications/tools/list_changed`, and again after a successful `call_tool`. A server that starts with only a setup tool can reveal its real tools in the same session. The saved enabled-tool selection is re-applied on every refresh: a newly listed tool stays out of `search_tools` and is refused by `call_tool` until it is enabled.
+- HTTP entries marked `type: sse` or `transport: sse` connect with legacy SSE. Unmarked HTTP URLs still use Streamable HTTP first. If the preferred transport fails and the URL is not an auth challenge, mcptidy tries the other HTTP transport and reports both failures if neither works.
 
 ### Security
 
@@ -25,6 +27,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - A `command` given as a list is treated as the executable plus its leading arguments, instead of the list's text form.
 - fastmcp-apikey-oauth `stdio` and `proxy` launcher entries are recognized as credential wrappers. Wrap counts and stores the server behind the launcher, and does not start the launcher as a process between mcptidy and that server.
 - `wrap` can add newly listed servers to an existing wrap when the matching profile is present. `wrap --dry-run` prints why each left-out server was skipped.
+- After a saved tool selection, reconnecting a server on the setup page leaves newly listed tools disabled until the user enables them.
 
 ## [0.3.2] - 2026-12-23
 

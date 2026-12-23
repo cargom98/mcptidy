@@ -49,10 +49,13 @@ def main() -> None:
     parser.add_argument("--count", type=int, default=20)
     parser.add_argument("--prefix", default="tool")
     parser.add_argument("--http", action="store_true")
+    parser.add_argument("--sse", action="store_true")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     mcp = build_server(args.count, args.prefix)
-    if args.http:
+    if args.sse:
+        mcp.run(transport="sse", host="127.0.0.1", port=args.port)
+    elif args.http:
         mcp.run(transport="streamable-http", host="127.0.0.1", port=args.port)
     else:
         mcp.run(transport="stdio")

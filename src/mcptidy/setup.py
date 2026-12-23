@@ -416,10 +416,16 @@ class SetupSession:
             for item in previous.get("tools") or []
             if isinstance(item, dict) and item.get("name")
         }
+        saved = self._profile_payload() or {}
+        selection_saved = bool(saved.get("selection_saved"))
         marked = []
         for item in catalog:
             old = previous_tools.get(item["name"])
-            tool_enabled = True if old is None else old.get("enabled") is not False
+            if old is None:
+                # A newly listed tool stays off until the user enables it, once a selection exists.
+                tool_enabled = not selection_saved
+            else:
+                tool_enabled = old.get("enabled") is not False
             marked.append({**item, "enabled": tool_enabled})
         self._mark(
             name,

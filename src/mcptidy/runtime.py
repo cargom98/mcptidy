@@ -82,6 +82,12 @@ class ProxyRuntime:
         # Canonical (server, tool) pairs returned by search_tools in this process,
         # which is one MCP session for the stdio proxy.
         self._discovered: set[tuple[str, str]] = set()
+        self._catalog_lock = asyncio.Lock()
+        self._refreshing: set[str] = set()
+        self._refresh_pending: set[str] = set()
+        self._watch_tasks: list[asyncio.Task[None]] = []
+        self._catalog_ready = False
+        self._oauth_store: KeyringOAuthStore | None = None
 
     async def start(self) -> None:
         store = None
@@ -98,39 +104,20 @@ class ProxyRuntime:
                 # HTTP servers with static bearer headers can still run; OAuth servers fail closed later.
                 log.warning("keychain not ready for OAuth (%s)", exc)
                 store = None
+        self._oauth_store = store
         self.monitor.configure_runtime(require_search=self.require_search, servers=list(self.servers))
-        indexed: list[IndexedTool] = []
         for name, spec in self.servers.items():
             started = time.perf_counter()
             try:
                 spec = self._spec_for_connect(spec)
                 client, listed = await self._connect_and_list(spec, store)
                 self._clients[name] = client
-                from mcptidy.catalog import tool_from_mcp
-
-                remaining = max(0, MAX_TOTAL_TOOLS - len(indexed))
-                if remaining < len(listed):
-                    log.warning(
-                        "truncated catalog for %s to %s tools to stay within the %s tool total cap",
-                        name,
-                        remaining,
-                        MAX_TOTAL_TOOLS,
-                    )
-                    listed = listed[:remaining]
-                accepted = 0
-                for tool in listed:
-                    item = tool_from_mcp(name, tool)
-                    if not self._tool_enabled(name, item.name):
-                        self.disabled_tools.setdefault(name, set()).add(item.name)
-                        continue
-                    indexed.append(item)
-                    self.tools[item.qualified_name] = item
-                    accepted += 1
-                    # Also allow unqualified names when unique; resolved at call time.
+                accepted = self._replace_server_tools(name, listed)
                 if store is not None and spec.url:
                     store.remember_target(self.target_name or name, spec.url)
                 log.info("indexed %s tools from %s", accepted, name)
                 self.monitor.connection(name, "connected", elapsed_ms(started), accepted)
+                self._start_tool_watch(name, client)
             except (SecretRefError, KeychainUnavailable) as exc:
                 message = str(exc)
                 self.errors[name] = message
@@ -145,9 +132,8 @@ class ProxyRuntime:
                 self.monitor.connection(
                     name, "failed", elapsed_ms(started), 0, error=_short_error(message, limit=160)
                 )
-        self.engine.build(indexed)
-        if self.mode == "hybrid":
-            await self.engine.ensure_vectors()
+        await self._rebuild_search_index()
+        self._catalog_ready = True
         self.monitor.write_live()
 
     def _spec_for_connect(self, spec: ServerSpec) -> ServerSpec:
@@ -172,6 +158,7 @@ class ProxyRuntime:
                     redirect_port=self.redirect_port,
                     store=store,
                     open_browser=self.open_browser,
+                    message_handler=self._message_handler_for(spec.name),
                 )
             )
             listed = await list_all_tools(client)
@@ -200,7 +187,111 @@ class ProxyRuntime:
             return await _open(True)
 
     async def aclose(self) -> None:
+        for task in self._watch_tasks:
+            task.cancel()
+        if self._watch_tasks:
+            await asyncio.gather(*self._watch_tasks, return_exceptions=True)
+        self._watch_tasks.clear()
         await self._stack.aclose()
+
+    def _message_handler_for(self, server: str):
+        async def _handle(message: Any) -> None:
+            if isinstance(message, Exception):
+                return
+            method = getattr(message, "method", None)
+            if method == "notifications/tools/list_changed":
+                await self.refresh_server_tools(server)
+
+        return _handle
+
+    def _start_tool_watch(self, name: str, client: Any) -> None:
+        self._watch_tasks.append(asyncio.create_task(self._watch_tool_changes(name, client)))
+
+    async def _watch_tool_changes(self, name: str, client: Any) -> None:
+        """Follow modern tools/list_changed subscriptions when the server supports them."""
+
+        try:
+            async with client.listen(tools_list_changed=True) as subscription:
+                async for _event in subscription:
+                    await self.refresh_server_tools(name)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.debug("%s tools/list_changed subscription unavailable (%s)", name, exc)
+
+    def _replace_server_tools(self, name: str, listed: list[Any]) -> int:
+        """Install one server's listed tools and re-apply the enabled-tool selection."""
+
+        from mcptidy.catalog import tool_from_mcp
+
+        for qualified in [key for key, tool in self.tools.items() if tool.server == name]:
+            self.tools.pop(qualified, None)
+        remaining_elsewhere = len(self.tools)
+        remaining = max(0, MAX_TOTAL_TOOLS - remaining_elsewhere)
+        if remaining < len(listed):
+            log.warning(
+                "truncated catalog for %s to %s tools to stay within the %s tool total cap",
+                name,
+                remaining,
+                MAX_TOTAL_TOOLS,
+            )
+            listed = listed[:remaining]
+        previously_disabled = set(self.disabled_tools.get(name, set()))
+        current_disabled: set[str] = set()
+        accepted = 0
+        listed_names: set[str] = set()
+        for tool in listed:
+            item = tool_from_mcp(name, tool)
+            listed_names.add(item.name)
+            if not self._tool_enabled(name, item.name):
+                current_disabled.add(item.name)
+                continue
+            self.tools[item.qualified_name] = item
+            accepted += 1
+        # Keep previously disabled names that are still listed, plus newly refused names.
+        # A tool that disappeared is dropped so a later reappearance follows the same rule.
+        self.disabled_tools[name] = (previously_disabled & listed_names) | current_disabled
+        if self.enabled_tools is not None:
+            allowed = self.enabled_tools.get(name, set())
+            self.disabled_tools[name] |= listed_names - allowed
+        return accepted
+
+    async def _rebuild_search_index(self) -> None:
+        indexed = list(self.tools.values())
+        self.engine.build(indexed)
+        if self.mode == "hybrid":
+            await self.engine.ensure_vectors()
+
+    async def refresh_server_tools(self, name: str) -> None:
+        """Re-list one connected server and re-apply the enabled-tool selection."""
+
+        client = self._clients.get(name)
+        if client is None:
+            return
+        async with self._catalog_lock:
+            if name in self._refreshing:
+                self._refresh_pending.add(name)
+                return
+            self._refreshing.add(name)
+        try:
+            listed = await list_all_tools(client, refresh=True)
+            async with self._catalog_lock:
+                accepted = self._replace_server_tools(name, listed)
+                self.errors.pop(name, None)
+                if self._catalog_ready:
+                    await self._rebuild_search_index()
+                log.info("refreshed %s tools from %s", accepted, name)
+                self.monitor.write_live()
+        except Exception as exc:
+            log.warning("failed to refresh tools from %s: %s", name, redact_upstream_error(str(exc)))
+        finally:
+            rerun = False
+            async with self._catalog_lock:
+                self._refreshing.discard(name)
+                rerun = name in self._refresh_pending
+                self._refresh_pending.discard(name)
+            if rerun:
+                await self.refresh_server_tools(name)
 
     def _tool_enabled(self, server: str, tool_name: str) -> bool:
         if self.enabled_tools is None:
@@ -399,6 +490,8 @@ class ProxyRuntime:
             if getattr(result, "is_error", False) or getattr(result, "isError", False):
                 outcome = "upstream_error"
             text = _render_call_result(result)
+            # A setup or login tool can change the upstream catalog in this same session.
+            await self.refresh_server_tools(tool.server)
             return text
         finally:
             discovered = False
