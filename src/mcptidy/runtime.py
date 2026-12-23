@@ -19,6 +19,7 @@ from mcptidy.monitor import DISABLED_MONITOR, UsageMonitor, elapsed_ms, result_t
 from mcptidy.oauth_store import KeyringOAuthStore
 from mcptidy.redact import redact_upstream_error
 from mcptidy.search import SearchEngine, format_search_results
+from mcptidy.secrets import resolve_server_secrets
 from mcptidy.upstream import connect_spec, header_bearer, list_all_tools
 from mcptidy.validate import format_schema_hint, validate_arguments
 from mcptidy.wrap import load_profile
@@ -403,7 +404,12 @@ def servers_from_profile(profile: str) -> dict[str, ServerSpec]:
     wrapped = payload.get("wrapped_servers") or {}
     if not isinstance(wrapped, dict) or not wrapped:
         raise RuntimeError(f"Profile {profile!r} has no wrapped servers")
-    return {name: parse_server(name, raw) for name, raw in wrapped.items()}
+    servers: dict[str, ServerSpec] = {}
+    for name, raw in wrapped.items():
+        if not isinstance(raw, dict):
+            raise RuntimeError(f"Profile {profile!r} server {name!r} is not an object")
+        servers[name] = parse_server(name, resolve_server_secrets(raw))
+    return servers
 
 
 def _short_error(message: str, limit: int = _ERROR_SNIPPET) -> str:

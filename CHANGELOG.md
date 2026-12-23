@@ -7,6 +7,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Security
+
+- **Behavior change:** `wrap` moves secret-like `env` and `headers` values into the OS keychain and writes keychain references in the profile and backup. Dummy or real secret values are not stored in `~/.mcptidy` profiles or backups, and wrapped servers leave `mcp.json` without those values. If the keychain is unavailable, wrap stops with a clear error and does not write a plaintext secret file or `tokens.json`.
+- **Behavior change:** `unwrap` restores the original server entries with keychain references in place of secret values. It does not write API keys or other secrets back into `mcp.json`. Older profiles that still contain plaintext secrets are vaulted on unwrap when the keychain is available; a missing keychain fails closed.
+
 ### Fixed
 
 - `wrap` and config loading now read `mcpServers`, VS Code `servers`, `mcp_servers`, `mcp.servers`, and Claude Code `projects.<path>.mcpServers`. HTTP entries may use `url`, `serverUrl`, `uri`, or `httpUrl`.

@@ -14,7 +14,7 @@ _UNAVAILABLE = (
     "Install and unlock a keyring backend for this user "
     "(macOS Keychain, Windows Credential Manager, or a Linux Secret Service "
     "such as GNOME Keyring or KWallet). "
-    "mcptidy will not store OAuth tokens in a plaintext file."
+    "mcptidy will not store secrets in a plaintext file."
 )
 
 _INSECURE_MARKERS = (

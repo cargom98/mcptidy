@@ -25,6 +25,14 @@ from mcptidy.paths import (
     write_config_file,
     write_private_file,
 )
+from mcptidy.secrets import (
+    config_has_plaintext_secrets,
+    payload_has_keychain_refs,
+    payload_has_plaintext_secrets,
+    redact_config_secrets,
+    redact_server_mapping,
+    require_keychain_for_secrets,
+)
 from mcptidy.tokens import count_payload_tokens
 
 DEFAULT_MIN_TOOLS = 15
@@ -193,12 +201,32 @@ def load_profile(profile: str) -> dict[str, Any]:
     return data
 
 
-def backup_config(config: McpConfig) -> Path:
+def backup_config(config: McpConfig, text: str | None = None) -> Path:
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     unique = uuid.uuid4().hex[:8]
     dest = backups_dir() / f"{stamp}-{unique}-{config.path.name}"
-    write_private_file(dest, config.path.read_text(encoding="utf-8"))
+    write_private_file(dest, text if text is not None else config.path.read_text(encoding="utf-8"))
     return dest
+
+
+def _dumps_config(data: dict[str, Any]) -> str:
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def vault_profile_secrets(
+    *,
+    profile: str,
+    original: dict[str, Any],
+    wrapped_servers: dict[str, Any],
+    launcher_servers: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """Store plaintext secrets in the OS keychain and return redacted copies."""
+
+    require_keychain_for_secrets(original, wrapped_servers, launcher_servers)
+    redacted_original = redact_config_secrets(original, profile=profile, store=True)
+    redacted_wrapped = redact_server_mapping(wrapped_servers, profile=profile, store=True)
+    redacted_launchers = redact_server_mapping(launcher_servers, profile=profile, store=True)
+    return redacted_original, redacted_wrapped, redacted_launchers
 
 
 def confined_backup_path(raw: Any) -> Path | None:
@@ -339,7 +367,17 @@ async def wrap_config(
                 path = _server_path(config, name)
                 mapping = ensure_mapping(original, path)
                 mapping[name] = dict(config.servers[name].source_raw or config.servers[name].raw)
-        backup = backup_config(config)
+        original, wrapped_servers, launcher_servers = vault_profile_secrets(
+            profile=profile,
+            original=original,
+            wrapped_servers=wrapped_servers,
+            launcher_servers=launcher_servers,
+        )
+        require_keychain_for_secrets(config.data)
+        backup = backup_config(
+            config,
+            _dumps_config(redact_config_secrets(config.data, profile=profile, store=True)),
+        )
         payload = dict(existing_profile)
         payload.update(
             {
@@ -362,7 +400,13 @@ async def wrap_config(
         result["backup_path"] = str(backup)
         result["profile_path"] = str(profile_path(profile))
         return result
-    backup = backup_config(config)
+    original, wrapped_servers, launcher_servers = vault_profile_secrets(
+        profile=profile,
+        original=config.data,
+        wrapped_servers=wrapped_servers,
+        launcher_servers=launcher_servers,
+    )
+    backup = backup_config(config, _dumps_config(original))
     payload = {
         "name": profile,
         "config_path": str(config.path.resolve()),
@@ -371,7 +415,7 @@ async def wrap_config(
         "client": config.client,
         "created_at": datetime.now(UTC).isoformat(),
         "backup_path": str(backup),
-        "original": config.data,
+        "original": original,
         "wrapped_servers": wrapped_servers,
         "launcher_servers": launcher_servers,
         "kept_servers": result["kept"],
@@ -402,6 +446,11 @@ def unwrap_config(
             original = json.loads(backup_file.read_text(encoding="utf-8"))
         else:
             raise RuntimeError("Profile is missing the original config and backup")
+    # Never restore plaintext secrets into mcp.json. Older profiles may still
+    # hold secret values; move those into the keychain and write references.
+    if config_has_plaintext_secrets(original) or payload_has_plaintext_secrets(payload):
+        require_keychain_for_secrets(original, payload)
+        original = redact_config_secrets(original, profile=profile, store=True)
     target = Path(config_path).expanduser() if config_path else Path(payload["config_path"])
     if not target.is_file() and config_path is None:
         # Fall back to detecting a current config if the original path moved.
@@ -428,6 +477,7 @@ def unwrap_config(
         "config": str(target),
         "profile": profile,
         "restored_servers": list(restored_map.keys()),
+        "secrets_as_references": payload_has_keychain_refs(original),
     }
 
 

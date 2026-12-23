@@ -211,6 +211,11 @@ async def _cmd_wrap(args: argparse.Namespace) -> int:
 def _cmd_unwrap(args: argparse.Namespace) -> int:
     result = unwrap_config(config_path=args.config, client=args.client, profile=args.profile)
     print(f"Restored {result['config']} from profile {result['profile']!r}.")
+    if result.get("secrets_as_references"):
+        print(
+            "API keys and other secrets stayed in the OS keychain. "
+            "The restored config contains keychain references, not secret values."
+        )
     return 0
 
 
