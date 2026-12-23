@@ -188,7 +188,8 @@ Cursor and Claude Code can already defer tool definitions. The audit still repor
 ## Security model
 
 - OAuth access and refresh tokens are stored in the OS keychain: macOS Keychain, Windows Credential Manager, or Linux Secret Service (`keyring` service `mcptidy`).
-- If no secure keyring backend is available, mcptidy fails closed. It does not write `tokens.json` or any other plaintext token file.
+- If no secure keyring backend is available, mcptidy fails closed. It does not write `tokens.json` or any other plaintext token file. Fail-closed checks always run; environment variables cannot select a plaintext or null keyring.
+- Concurrent OAuth store updates are serialized with a lock file under the mcptidy home directory. The lock file holds no token data.
 - Wrap profiles, backups, and usage logs are written under `~/.mcptidy/` with user-only permissions on POSIX.
 - Usage monitoring is on by default. Event files never store tokens, headers, argument values, or result bodies. Pass `--no-monitor` to turn recording off.
 - Static `Authorization: Bearer` headers in `mcp.json` are passed through to the upstream server.

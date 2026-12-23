@@ -7,6 +7,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- Fail-closed OS keychain checks always run. `MCPTIDY_ALLOW_INSECURE_KEYRING` no longer skips backend validation.
+- `KeyringOAuthStore.compare_and_set` serializes keychain updates with a cross-process lock so concurrent `serve`/`proxy` processes do not lose token writes. The lock file holds no token data.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
