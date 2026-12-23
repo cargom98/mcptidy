@@ -7,10 +7,11 @@ import os
 import threading
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from mcptidy.limits import USAGE_RETENTION_DAYS
 from mcptidy.log import get_logger
 from mcptidy.paths import append_private_line, ensure_private_dir, usage_dir, usage_live_dir, write_private_file
 from mcptidy.redact import redact_upstream_error
@@ -47,6 +48,37 @@ def utc_now() -> str:
 def events_path_for(day: datetime | None = None) -> Path:
     stamp = (day or datetime.now(UTC)).strftime("%Y-%m-%d")
     return usage_dir() / f"events-{stamp}.jsonl"
+
+
+def event_file_day(path: Path) -> date | None:
+    stamp = path.stem.removeprefix("events-")
+    try:
+        return datetime.strptime(stamp, "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def prune_usage_files(*, now: datetime | None = None, retention_days: int = USAGE_RETENTION_DAYS) -> list[Path]:
+    """Delete usage event files older than the retention window. Live snapshots are left alone."""
+
+    directory = usage_dir()
+    if not directory.is_dir():
+        return []
+    today = (now or datetime.now(UTC)).date()
+    keep_days = max(1, int(retention_days))
+    cutoff = today - timedelta(days=keep_days - 1)
+    removed: list[Path] = []
+    for path in directory.glob("events-*.jsonl"):
+        day = event_file_day(path)
+        if day is None or day >= cutoff:
+            continue
+        try:
+            path.unlink()
+        except OSError as exc:
+            log.debug("could not prune usage file %s (%s)", path, exc)
+            continue
+        removed.append(path)
+    return removed
 
 
 def live_path_for(pid: int | None = None) -> Path:
@@ -154,6 +186,10 @@ class UsageMonitor:
             )
             line = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
             with _LOCK:
+                try:
+                    prune_usage_files()
+                except Exception as exc:  # pragma: no cover - pruning must not break recording
+                    log.debug("usage monitor skipped pruning (%s)", exc)
                 append_private_line(events_path_for(), line)
         except Exception as exc:  # pragma: no cover - disk failures must not break the proxy
             log.debug("usage monitor skipped an event (%s)", exc)

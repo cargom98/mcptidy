@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Sequence
 from typing import Annotated, Any
@@ -9,6 +10,7 @@ from typing import Annotated, Any
 from mcptidy.catalog import IndexedTool, annotation_hints, classify_access, compact_signature, one_line_summary
 from mcptidy.monitor import UsageMonitor, elapsed_ms, result_token_count
 from mcptidy.search import SearchEngine
+from mcptidy.validate import format_schema_hint, validate_arguments
 
 
 def _require_fastmcp() -> tuple[Any, Any, Any]:
@@ -216,10 +218,17 @@ def _build_transform_class():
                 text = ""
                 discovered = tool_name in transform._discovered or tool_name in transform._always_visible
                 try:
+                    if isinstance(arguments, str):
+                        try:
+                            arguments = json.loads(arguments)
+                        except json.JSONDecodeError:
+                            outcome = "invalid_arguments"
+                            text = "arguments must be a JSON object, not a raw string"
+                            return text
                     catalog = await transform.get_tool_catalog(ctx)
                     matched = next((tool for tool in catalog if tool.name == tool_name), None)
-                    if matched is not None:
-                        indexed = _tool_to_indexed(matched)
+                    indexed = _tool_to_indexed(matched) if matched is not None else None
+                    if indexed is not None:
                         access = classify_access(indexed.read_only_hint, indexed.destructive_hint)
                     if tool_name in {transform._call_tool_name, transform._search_tool_name}:
                         outcome = "unknown_tool"
@@ -236,6 +245,12 @@ def _build_transform_class():
                     ):
                         outcome = "blocked_require_search"
                         text = _undiscovered_fastmcp_message(tool_name)
+                        return text
+                    errors = validate_arguments(indexed.input_schema if indexed is not None else None, arguments)
+                    if errors:
+                        outcome = "invalid_arguments"
+                        schema = indexed.input_schema if indexed is not None else None
+                        text = format_schema_hint(tool_name, schema, errors)
                         return text
                     try:
                         result = await ctx.fastmcp.call_tool(tool_name, arguments)

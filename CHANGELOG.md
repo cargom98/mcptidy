@@ -12,6 +12,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - **Behavior change:** HTTP MCP server URLs must use HTTPS unless the host is loopback (`127.0.0.1`, `localhost`, `::1`, or another loopback address). Remote `http://` URLs are rejected for `audit`, `wrap`, `serve`, and `proxy`. Userinfo is stripped from server URLs before connect.
 - Upstream `tools/list` catalogs are capped at 20 pages, 512 tools per server, and 2048 tools across wrapped servers. Tool names and titles longer than 256 characters are skipped or clipped, descriptions are clipped at 2048 characters, and tools whose input schema exceeds 32 KiB are skipped. Pagination stops on repeated or oversized cursors.
 - Connection and call errors shown in server instructions, `search_tools` output, stderr, audit errors, and usage logs redact URLs and credential-like values such as bearer tokens and authorization headers.
+- **Behavior change:** the localhost dashboard serves a recent usage window by default: the last 14 days of events, capped at 5,000 lines. Usage files older than 14 days are deleted when monitoring records an event or the dashboard starts. Search query storage stays on by default; the dashboard now shows a prominent note that queries are stored and that `--monitor-no-query` omits them.
+- **Behavior change:** FastMCP `call_tool` now runs the same argument schema checks as the stdio proxy before dispatch. Invalid arguments return a schema hint and are not forwarded.
+- **Behavior change:** OAuth browser login prints the local start URL on stderr. The full authorize URL, including `state`, is printed only when `--verbose` / `-v` is set.
+- **Behavior change:** `mcptidy auth logout <target>` deletes only that target's OAuth secrets. Other stored targets stay signed in.
 
 ### Fixed
 
@@ -23,6 +27,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Backup filenames include a unique suffix so two wraps in the same UTC second cannot collide.
 - `mcptidy proxy` validates the URL with the same rules as `mcp.json` entries, so `file:`, `ftp:`, and other non-HTTP(S) schemes fail with a clear error instead of being treated as HTTP.
 - The HTTP auth probe no longer follows redirects to another host or to a disallowed URL. Same-origin 307/308 hops are followed only when the next URL is HTTPS or loopback and passes the same public/loopback address checks the MCP SDK uses for discovered OAuth URLs.
+- Removed unused stdio environment merge code. Configured `env` values are still passed through as overrides; the MCP SDK continues to merge them over its default environment.
+
+### Notes
+
+- Token counts still use `tiktoken` `o200k_base`. On a machine without a local tiktoken cache, the first encoding load may download `o200k_base`. Later runs reuse the cache. Published benchmark claims are unchanged.
 
 ## [0.3.1] - 2026-12-23
 

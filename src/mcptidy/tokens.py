@@ -2,6 +2,9 @@
 
 Uses tiktoken ``o200k_base`` when the encoding can be loaded. Otherwise falls
 back to a transparent ``chars/4`` estimate and labels that fallback in output.
+
+On a machine without a local tiktoken cache, the first ``o200k_base`` load may
+download that encoding. Later runs reuse the cache.
 """
 
 from __future__ import annotations

@@ -261,6 +261,47 @@ async def test_oauth_connect_forwards_non_auth_headers(monkeypatch) -> None:
         httpd.shutdown()
 
 
+def test_stdio_env_returns_overrides_without_copying_process_environ() -> None:
+    from mcptidy.upstream import stdio_env
+
+    extra = {"MCPTIDY_TEST_ENV": "1"}
+    assert stdio_env(None) is None
+    assert stdio_env({}) is None
+    assert stdio_env(extra) is extra
+
+
+@pytest.mark.asyncio
+async def test_oauth_start_url_omits_authorize_state(capsys, monkeypatch) -> None:
+    from mcptidy.upstream import open_oauth_start_url
+
+    opened: list[str] = []
+    monkeypatch.setattr("mcptidy.upstream.webbrowser.open", lambda url: opened.append(url) or True)
+    start = "http://127.0.0.1:8765/abc123"
+    await open_oauth_start_url(start, open_browser=True)
+    captured = capsys.readouterr()
+    assert start in captured.err
+    assert "state=" not in captured.err
+    assert "authorize" not in captured.err.lower() or start in captured.err
+    assert opened == [start]
+
+
+def test_build_http_auth_prints_start_url_unless_verbose(monkeypatch) -> None:
+    from mcptidy.upstream import build_http_auth
+
+    monkeypatch.setattr("mcptidy.upstream.assert_secure_keyring", lambda: None)
+    spec = ServerSpec(
+        name="remote",
+        raw={"url": "https://mcp.example/mcp"},
+        transport="http",
+        url="https://mcp.example/mcp",
+    )
+    quiet = build_http_auth(spec, oauth=True, store=InMemoryOAuthStore(), open_browser=True)
+    assert quiet._app._handler.keywords.get("open_url") is not None
+    monkeypatch.setattr("mcptidy.upstream.oauth_verbose_logging", lambda: True)
+    verbose = build_http_auth(spec, oauth=True, store=InMemoryOAuthStore(), open_browser=True)
+    assert verbose._app._handler.keywords.get("open_url") is None
+
+
 def test_build_http_auth_without_client_id_keeps_dynamic_registration(monkeypatch) -> None:
     monkeypatch.setattr("mcptidy.upstream.assert_secure_keyring", lambda: None)
     spec = ServerSpec(
