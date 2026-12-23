@@ -167,7 +167,7 @@ Privacy: monitoring never records tokens, headers, argument values, or result bo
 
 `--min-tools 1` routes every server through mcptidy. Pair that with a client rule telling the model to call `search_tools` before `call_tool` and to copy the tool name and signature from the search result. `unwrap` restores the original config.
 
-Default ranking is **hybrid**. BM25 still uses `snake_case` / `camelCase` splitting, a modest boost for tool-name matches, typo matching blended into every query, and a bidirectional synonym map. Hybrid fuses that BM25 ranking with the bundled `minishlab/potion-base-4M` static embedder via Reciprocal Rank Fusion. The model files ship inside the package (revision `9b3cff412d30be9ae8603fe10224c224f3401869`) and load offline. If the model or `model2vec` runtime is unavailable, search falls back to BM25 with a warning and does not download anything. Opt out with `--mode bm25`.
+Default ranking is **hybrid**. BM25 still uses `snake_case` / `camelCase` splitting, a modest boost for tool-name matches, typo matching blended into every query, and a bidirectional synonym map. Hybrid fuses that BM25 ranking with the bundled `minishlab/potion-base-4M` static embedder via Reciprocal Rank Fusion. The model files ship inside the package (revision `9b3cff412d30be9ae8603fe10224c224f3401869`) and load offline. Hybrid checks the bundled file SHA-256 hashes before loading. If the model, the `model2vec` runtime, or a hash check is unavailable or fails, search falls back to BM25 with a warning and does not download anything. Opt out with `--mode bm25`.
 
 `serve` and `proxy` write logs to stderr only. stdout is MCP JSON-RPC.
 
