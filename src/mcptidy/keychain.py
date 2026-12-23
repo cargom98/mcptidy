@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from typing import Any
 
 import keyring
@@ -58,11 +57,12 @@ def _is_insecure_backend(backend: Any) -> bool:
 
 
 def assert_secure_keyring() -> Any:
-    """Return the active keyring backend, or raise KeychainUnavailable."""
+    """Return the active keyring backend, or raise KeychainUnavailable.
 
-    if os.environ.get("MCPTIDY_ALLOW_INSECURE_KEYRING") == "1":
-        # Test-only escape hatch used with an injected mock backend.
-        return keyring.get_keyring()
+    Fail-closed checks always run. Environment variables cannot select a
+    plaintext, null, or otherwise insecure backend.
+    """
+
     try:
         backend = keyring.get_keyring()
     except Exception as exc:  # pragma: no cover - defensive
