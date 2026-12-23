@@ -11,6 +11,7 @@ See how many tokens your MCP servers cost, then collapse the noisy ones behind t
 Run it on demand with `uvx` (no permanent install):
 
 ```bash
+uvx mcptidy setup
 uvx mcptidy audit
 uvx mcptidy wrap --dry-run
 uvx mcptidy wrap
@@ -61,12 +62,109 @@ Then fully restart the MCP client. Check the version with `uvx mcptidy --version
 
 Older wrapped configs whose `serve` args omit `--mode` pick up the hybrid default after upgrade, the same way omitted `--require-search` and `--monitor` pick up those defaults. Opt out with `--mode bm25`.
 
-## 60-second quickstart
+## First-run setup
+
+Use this flow the first time you put the servers in `mcp.json` behind mcptidy. It covers stdio, localhost HTTP, and remote HTTP servers, and the three login cases: no login, API key, and OAuth.
+
+Setup needs a working OS keychain: macOS Keychain, Windows Credential Manager, or a Linux Secret Service such as GNOME Keyring or KWallet. If the keychain is missing or locked, `mcptidy setup` stops and writes no secret file.
+
+### 1. Run mcptidy against `mcp.json`
 
 ```bash
-# 0. First-run setup: list servers and connect each one (before wrap)
 uvx mcptidy setup
+```
 
+`setup` finds the first existing client config, in this order: Cursor, VS Code, Claude, Kiro, Windsurf. Pass the file when you want a specific config:
+
+```bash
+uvx mcptidy setup --config ~/.cursor/mcp.json
+uvx mcptidy setup --client cursor
+uvx mcptidy setup --profile default --port 8788 --no-browser
+```
+
+The command prints `mcptidy setup: http://127.0.0.1:8788/` and opens that page. The page binds to localhost only. Leave the command running until wrap finishes, then stop it with Ctrl+C.
+
+### 2. The localhost page lists the servers found
+
+The page lists each server from the config, with its transport and login type. A `fastmcp-apikey-oauth` `stdio` or `proxy` launcher is listed as the inner server behind that launcher. mcptidy reads the inner command or URL and does not start the launcher.
+
+stdio servers with no secret-like `env` values are listed as no login. HTTP servers with a secret-like header, and launcher entries that name an env var or header, are listed as API key. Other HTTP servers are probed: an auth challenge is listed as OAuth, and a server that answers without a challenge is listed as no login.
+
+### 3. Connect each server
+
+Click **Connect** for each server.
+
+- **No login.** stdio servers and HTTP servers that do not challenge connect directly.
+- **OAuth.** mcptidy opens the system browser for authorization code + PKCE. Dynamic Client Registration is used when the server supports it. Tokens are stored in the OS keychain under service `mcptidy`. A token already saved by mcptidy for that URL is reused.
+- **API key.** The page asks for the key, stores it in the OS keychain under service `mcptidy`, and then connects. A key already saved by mcptidy for that profile and server is reused. If `mcp.json` already contains the key in `env` or `headers`, Connect can use that value; wrap later moves it into the keychain.
+
+A key saved only by `fastmcp-apikey-oauth` is not reused. That package has no supported public keychain read API. Enter the key on the setup page so mcptidy can store it under its own keychain reference. The page and the setup command both print this limitation.
+
+After Connect, the page lists that server's real tools.
+
+### 4. Select which servers and tools to enable
+
+Check the servers and tools you want. An enabled server with fewer than 15 tools stays in the wrap. Click **Save selection**. The choice is stored in the profile and survives a setup restart.
+
+Once a selection has been saved, a tool that appears later stays disabled until you enable it. `serve` re-lists a wrapped server after `notifications/tools/list_changed` or a successful `call_tool`, and keeps applying the saved selection. Enable the new tool on the setup page, save the selection, then restart the MCP client so `serve` reloads the profile.
+
+### 5. Wrap, then restart the client
+
+Click **Wrap enabled servers**. The page saves the current selection, then wraps. Setup wrap follows that selection, including small servers, and rewrites `mcp.json` so the client keeps one `mcptidy` entry. The host then sees only `search_tools` and `call_tool`.
+
+Servers you did not enable are removed from `mcp.json`. The original config, including those servers, stays in the wrap backup under `~/.mcptidy/backups/` and in the profile. Secret values are stored in the OS keychain. The profile, backup, and rewritten `mcp.json` keep keychain references, not the secret values.
+
+Restart the MCP client so it picks up the new `mcp.json`. Then stop `mcptidy setup`.
+
+To change which servers are wrapped later, unwrap first, then run setup again:
+
+```bash
+uvx mcptidy unwrap
+uvx mcptidy setup
+```
+
+Setup wrap refuses a second wrap while `mcp.json` already contains the mcptidy entry.
+
+`mcptidy wrap` on the command line is a separate path. It still uses `--min-tools` (default 15) and can leave smaller servers in `mcp.json`. Use the setup page when you want the single-entry result from the selection.
+
+### After unwrap
+
+`unwrap` restores the original server entries, including any `fastmcp-apikey-oauth` launcher entries. It writes keychain references in place of secret values. Direct clients and launchers do not resolve `mcptidy-keychain:` references, so a restored API-key server may not authenticate until you put the key back in the form that client or launcher expects. The secret itself stays in the OS keychain under service `mcptidy`.
+
+### Transports and servers you own
+
+stdio servers start from the `command`, `args`, `cwd`, and `env` in the config, or from the inner server behind a recognized launcher.
+
+Remote MCP URLs must use `https://`. Plain `http://` is accepted only for loopback hosts such as `127.0.0.1`, `localhost`, and `::1`.
+
+HTTP entries marked `type: sse` or `transport: sse` use legacy SSE. Unmarked HTTP URLs use Streamable HTTP first. If that first attempt fails and the URL is not an auth challenge, mcptidy tries the other HTTP transport.
+
+A localhost FastMCP server that uses `fastmcp-apikey-oauth` as its OAuth facade can sit behind the local mcptidy gateway as a normal HTTP upstream. Point `mcp.json` at that server's URL. The facade handles login. The client still talks only to mcptidy.
+
+### mcptidy and fastmcp-apikey-oauth stay separate
+
+`fastmcp-apikey-oauth` remains the OAuth facade for HTTP servers you own. Its `stdio` and `proxy` launchers remain usable on their own, facing the MCP client directly.
+
+mcptidy does not import `fastmcp-apikey-oauth`, does not depend on it, and does not run those launchers underneath itself. `enable_mcptidy(mcp)` can still sit on a FastMCP server you own: authentication stays on `FastMCP(auth=...)`, and discovery stays on the transform.
+
+### Migration from launcher entries
+
+If `mcp.json` already starts servers through `fastmcp-apikey-oauth stdio` or `fastmcp-apikey-oauth proxy`:
+
+1. Leave those launcher entries in place and run `uvx mcptidy setup --config PATH`.
+2. Connect each launcher-backed server and enter the API key on the setup page. A key the launcher already saved is not reused.
+3. Enable the servers and tools you want, then wrap from the page.
+4. Restart the MCP client. The client config now has the single mcptidy entry. The original launcher entries remain in the wrap backup and profile.
+
+To go back to the launchers, run `uvx mcptidy unwrap`. The restored launcher entries are the original commands. The key you entered on the mcptidy setup page stays in the mcptidy keychain service, so the launcher may ask for the key again unless it already has its own stored key.
+
+Keep using the launchers on their own when you want the client to talk to each launcher directly. In that case, do not wrap those entries.
+
+## 60-second quickstart
+
+The first-run path is `uvx mcptidy setup`, then Connect, select, and wrap on the localhost page. The commands below measure a config and wrap from the terminal.
+
+```bash
 # 1. Measure the config you already use (read-only)
 uvx mcptidy audit
 #    server      transport   tools   tokens   status
@@ -115,6 +213,19 @@ After `uvx mcptidy wrap` (servers under `--min-tools`, default 15, stay put):
 {
   "mcpServers": {
     "tiny": { "command": "uvx", "args": ["some-small-server"] },
+    "mcptidy": {
+      "command": "uvx",
+      "args": ["mcptidy", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"]
+    }
+  }
+}
+```
+
+After wrap from the setup page, the saved selection decides the wrapped set. Servers you did not enable leave `mcp.json`, and the client keeps the single mcptidy entry:
+
+```json
+{
+  "mcpServers": {
     "mcptidy": {
       "command": "uvx",
       "args": ["mcptidy", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"]
@@ -187,7 +298,7 @@ Default ranking is **hybrid**. BM25 still uses `snake_case` / `camelCase` splitt
 | `mcptidy unwrap [--profile NAME]` | Restore the original config. Secret values stay in the OS keychain; restored `env` and `headers` keep keychain references. |
 | `mcptidy serve --profile NAME [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | Stdio proxy used by the rewritten `mcp.json`. Hybrid ranking, search-first mode, and monitoring are on by default. Search-first mode rejects undiscovered `call_tool` names. Monitoring records local usage events. |
 | `mcptidy proxy URL [--client-id ID] [--redirect-port PORT] [--name SLUG] [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | One remote HTTP/OAuth server over stdio. Hybrid ranking, search-first mode, and monitoring are on by default. |
-| `mcptidy setup [--config PATH] [--profile NAME] [--port N] [--no-browser]` | Localhost setup page at `http://127.0.0.1:8788/` by default. Lists servers from the user's config, connects each one, and lets the user enable servers and tools before wrap. |
+| `mcptidy setup [--config PATH] [--client cursor\|vscode\|claude\|kiro\|windsurf] [--profile NAME] [--port N] [--timeout SECONDS] [--no-browser]` | Localhost setup page at `http://127.0.0.1:8788/` by default. Lists servers from the user's config, connects each one, and lets the user enable servers and tools before wrap. |
 | `mcptidy dashboard [--port N] [--no-browser]` | Localhost usage dashboard at `http://127.0.0.1:8787/` by default. |
 | `mcptidy auth status` / `mcptidy auth logout TARGET` | Inspect stored OAuth targets, or delete one target's keychain secrets. Other targets stay signed in. |
 | `mcptidy --verbose` / `-v` | Debug logging. OAuth may then print the full authorize URL, including `state`. |

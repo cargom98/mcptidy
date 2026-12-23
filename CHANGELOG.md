@@ -29,6 +29,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `wrap` can add newly listed servers to an existing wrap when the matching profile is present. `wrap --dry-run` prints why each left-out server was skipped.
 - After a saved tool selection, reconnecting a server on the setup page leaves newly listed tools disabled until the user enables them.
 
+### Documentation
+
+- README first-run guide covers `mcptidy setup`: list servers, connect stdio, localhost, and remote servers with no login, API key, or OAuth, save the enabled selection, and wrap to the single mcptidy entry. It records that a key saved only by fastmcp-apikey-oauth is not reused, that setup wrap removes servers the user did not enable, that unwrap restores keychain references, and that mcptidy and fastmcp-apikey-oauth stay separate.
+
 ## [0.3.2] - 2026-12-23
 
 ### Changed
