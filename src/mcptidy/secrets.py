@@ -238,6 +238,61 @@ def require_keychain_for_secrets(*blobs: Any) -> None:
         assert_secure_keyring()
 
 
+def supported_fastmcp_apikey_oauth_reader() -> Any:
+    """Return a public fastmcp-apikey-oauth key reader, if that package exports one.
+
+    ``get_api_key()`` is the in-process HTTP request helper, not a keychain read
+    API for launcher-stored keys. The keychain helpers live in a private module
+    and are not imported here.
+    """
+
+    try:
+        import fastmcp_apikey_oauth as fao
+    except ImportError:
+        return None
+    exported = set(getattr(fao, "__all__", ()) or ())
+    for name in ("read_stored_api_key", "load_stored_api_key", "get_stored_api_key"):
+        if name not in exported:
+            continue
+        reader = getattr(fao, name, None)
+        if callable(reader):
+            return reader
+    return None
+
+
+def apply_header_prefix(value: str, prefix: str | None) -> str:
+    text = str(value)
+    if not prefix:
+        return text
+    pref = str(prefix).strip()
+    if not pref:
+        return text
+    stripped = text.strip()
+    if stripped.lower().startswith(pref.lower() + " ") or stripped.lower() == pref.lower():
+        return text
+    return f"{pref} {stripped}"
+
+
+def _header_prefix_for_auth(auth: dict[str, Any] | None, header_name: str) -> str | None:
+    if not isinstance(auth, dict):
+        return None
+    credentials = auth.get("credentials")
+    if isinstance(credentials, list):
+        for item in credentials:
+            if not isinstance(item, dict):
+                continue
+            if str(item.get("inject") or "") != "header":
+                continue
+            if str(item.get("name") or "").lower() != header_name.lower():
+                continue
+            prefix = item.get("prefix")
+            return str(prefix) if prefix else None
+    if str(auth.get("inject") or "") == "header" and str(auth.get("header") or "").lower() == header_name.lower():
+        prefix = auth.get("header_prefix")
+        return str(prefix) if prefix else None
+    return None
+
+
 def resolve_secret_value(value: Any) -> Any:
     if not is_keychain_ref(value):
         return value
@@ -261,9 +316,151 @@ def resolve_secret_value(value: Any) -> Any:
 
 def resolve_server_secrets(raw: dict[str, Any]) -> dict[str, Any]:
     resolved = json.loads(json.dumps(raw))
+    auth = resolved.get("auth") if isinstance(resolved.get("auth"), dict) else None
     for field, mapping in _iter_secret_maps(resolved):
-        resolved[field] = {name: resolve_secret_value(value) for name, value in mapping.items()}
+        updated: dict[str, Any] = {}
+        for name, value in mapping.items():
+            resolved_value = resolve_secret_value(value)
+            if field in {"headers", "envHttpHeaders"}:
+                resolved_value = apply_header_prefix(
+                    str(resolved_value),
+                    _header_prefix_for_auth(auth, str(name)),
+                )
+            updated[name] = resolved_value
+        resolved[field] = updated
+    if isinstance(auth, dict):
+        _inject_auth_credentials(resolved, auth)
     return resolved
+
+
+def _inject_auth_credentials(resolved: dict[str, Any], auth: dict[str, Any]) -> None:
+    credentials = auth.get("credentials")
+    if not isinstance(credentials, list):
+        credentials = _credentials_from_launcher_auth(auth)
+    for item in credentials:
+        if not isinstance(item, dict):
+            continue
+        inject = str(item.get("inject") or "")
+        name = str(item.get("name") or "")
+        ref = item.get("ref")
+        if not name or not is_keychain_ref(ref):
+            continue
+        value = resolve_secret_value(ref)
+        if inject == "env":
+            env = dict(resolved.get("env") or {})
+            env[name] = value
+            resolved["env"] = env
+        elif inject == "header":
+            headers = dict(resolved.get("headers") or {})
+            headers[name] = apply_header_prefix(str(value), item.get("prefix"))
+            resolved["headers"] = headers
+
+
+def _credentials_from_launcher_auth(auth: dict[str, Any]) -> list[dict[str, Any]]:
+    credentials: list[dict[str, Any]] = []
+    if str(auth.get("inject") or "") == "env":
+        for env_var in auth.get("env_vars") or []:
+            credentials.append({"inject": "env", "name": str(env_var)})
+    elif str(auth.get("inject") or "") == "header":
+        header = str(auth.get("header") or "Authorization")
+        credentials.append(
+            {
+                "inject": "header",
+                "name": header,
+                "prefix": auth.get("header_prefix"),
+            }
+        )
+    return credentials
+
+
+def annotate_server_credentials(
+    server: str,
+    raw: dict[str, Any],
+    *,
+    profile: str,
+    launcher_auth: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Write credential references for API-key env vars and headers. Never stores the key."""
+
+    annotated = json.loads(json.dumps(raw))
+    credentials: list[dict[str, Any]] = []
+    if isinstance(launcher_auth, dict):
+        if str(launcher_auth.get("inject") or "") == "env":
+            env = dict(annotated.get("env") or {})
+            for env_var in launcher_auth.get("env_vars") or []:
+                name = str(env_var)
+                if not is_keychain_ref(env.get(name)):
+                    env[name] = make_keychain_ref(secret_account(profile, server, "env", name))
+                credentials.append(
+                    {
+                        "inject": "env",
+                        "name": name,
+                        "ref": env[name],
+                        "service": KEYRING_SERVICE,
+                    }
+                )
+            annotated["env"] = env
+        elif str(launcher_auth.get("inject") or "") == "header":
+            header = str(launcher_auth.get("header") or "Authorization")
+            headers = dict(annotated.get("headers") or annotated.get("envHttpHeaders") or {})
+            if not is_keychain_ref(headers.get(header)):
+                headers[header] = make_keychain_ref(secret_account(profile, server, "headers", header))
+            annotated["headers"] = headers
+            credentials.append(
+                {
+                    "inject": "header",
+                    "name": header,
+                    "ref": headers[header],
+                    "service": KEYRING_SERVICE,
+                    "prefix": launcher_auth.get("header_prefix"),
+                }
+            )
+    for field, mapping in _iter_secret_maps(annotated):
+        inject = "env" if field == "env" else "header"
+        for name, value in mapping.items():
+            if not is_keychain_ref(value):
+                continue
+            if any(item.get("inject") == inject and item.get("name") == str(name) for item in credentials):
+                continue
+            item = {
+                "inject": inject,
+                "name": str(name),
+                "ref": value,
+                "service": KEYRING_SERVICE,
+            }
+            if inject == "header":
+                item["prefix"] = None
+            credentials.append(item)
+    if credentials:
+        annotated["auth"] = {
+            "kind": "api_key",
+            "service": KEYRING_SERVICE,
+            "credentials": credentials,
+        }
+        if isinstance(launcher_auth, dict) and launcher_auth.get("launcher_service"):
+            annotated["auth"]["launcher_service"] = launcher_auth.get("launcher_service")
+    return annotated
+
+
+def annotate_wrapped_credentials(
+    servers: dict[str, Any],
+    *,
+    profile: str,
+    launcher_auth_by_server: dict[str, dict[str, Any] | None] | None = None,
+) -> dict[str, Any]:
+    annotated: dict[str, Any] = {}
+    lookup = launcher_auth_by_server or {}
+    for name, raw in servers.items():
+        if isinstance(raw, dict):
+            annotated[name] = annotate_server_credentials(
+                str(name),
+                raw,
+                profile=profile,
+                launcher_auth=lookup.get(str(name)),
+            )
+        else:
+            annotated[name] = raw
+    return annotated
 
 
 def resolve_config_secrets(data: dict[str, Any]) -> dict[str, Any]:

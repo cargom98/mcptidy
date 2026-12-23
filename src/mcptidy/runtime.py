@@ -13,13 +13,14 @@ from mcp.server.mcpserver import MCPServer
 from mcptidy.auth_detect import http_auth_challenge
 from mcptidy.catalog import IndexedTool
 from mcptidy.config import ServerSpec, parse_server
+from mcptidy.keychain import KeychainUnavailable
 from mcptidy.limits import MAX_TOTAL_TOOLS
 from mcptidy.log import get_logger
 from mcptidy.monitor import DISABLED_MONITOR, UsageMonitor, elapsed_ms, result_token_count
 from mcptidy.oauth_store import KeyringOAuthStore
 from mcptidy.redact import redact_upstream_error
 from mcptidy.search import SearchEngine, format_search_results
-from mcptidy.secrets import resolve_server_secrets
+from mcptidy.secrets import SecretRefError, is_keychain_ref, resolve_server_secrets
 from mcptidy.upstream import connect_spec, header_bearer, list_all_tools
 from mcptidy.validate import format_schema_hint, validate_arguments
 from mcptidy.wrap import load_profile
@@ -80,7 +81,7 @@ class ProxyRuntime:
     async def start(self) -> None:
         store = None
         needs_oauth = self.oauth and any(
-            spec.is_http and not header_bearer(spec.headers) for spec in self.servers.values()
+            spec.is_http and not _static_http_credentials(spec) for spec in self.servers.values()
         )
         if needs_oauth:
             try:
@@ -97,6 +98,7 @@ class ProxyRuntime:
         for name, spec in self.servers.items():
             started = time.perf_counter()
             try:
+                spec = self._spec_for_connect(spec)
                 client, listed = await self._connect_and_list(spec, store)
                 self._clients[name] = client
                 from mcptidy.catalog import tool_from_mcp
@@ -121,6 +123,13 @@ class ProxyRuntime:
                     store.remember_target(self.target_name or name, spec.url)
                 log.info("indexed %s tools from %s", accepted, name)
                 self.monitor.connection(name, "connected", elapsed_ms(started), accepted)
+            except (SecretRefError, KeychainUnavailable) as exc:
+                message = str(exc)
+                self.errors[name] = message
+                log.error("failed to connect %s: %s", name, message)
+                self.monitor.connection(
+                    name, "failed", elapsed_ms(started), 0, error=_short_error(message, limit=160)
+                )
             except Exception as exc:
                 message = redact_upstream_error(str(exc))
                 self.errors[name] = message
@@ -132,6 +141,16 @@ class ProxyRuntime:
         if self.mode == "hybrid":
             await self.engine.ensure_vectors()
         self.monitor.write_live()
+
+    def _spec_for_connect(self, spec: ServerSpec) -> ServerSpec:
+        raw = dict(spec.raw)
+        if spec.auth and "auth" not in raw:
+            raw["auth"] = spec.auth
+        if spec.env and "env" not in raw:
+            raw["env"] = dict(spec.env)
+        if spec.headers and "headers" not in raw:
+            raw["headers"] = dict(spec.headers)
+        return parse_server(spec.name, resolve_server_secrets(raw))
 
     async def _connect_and_list(self, spec: ServerSpec, store: KeyringOAuthStore | None):
         """Connect, listing tools. HTTP servers are tried without OAuth first."""
@@ -399,6 +418,18 @@ def _render_call_result(result: Any) -> str:
     return str(result)
 
 
+def _static_http_credentials(spec: ServerSpec) -> bool:
+    if header_bearer(spec.headers):
+        return True
+    for key, value in spec.headers.items():
+        if key.lower() == "authorization" and is_keychain_ref(value):
+            return True
+    auth = spec.auth if isinstance(spec.auth, dict) else {}
+    if str(auth.get("kind") or "") == "api_key":
+        return True
+    return False
+
+
 def servers_from_profile(profile: str) -> dict[str, ServerSpec]:
     payload = load_profile(profile)
     wrapped = payload.get("wrapped_servers") or {}
@@ -408,7 +439,7 @@ def servers_from_profile(profile: str) -> dict[str, ServerSpec]:
     for name, raw in wrapped.items():
         if not isinstance(raw, dict):
             raise RuntimeError(f"Profile {profile!r} server {name!r} is not an object")
-        servers[name] = parse_server(name, resolve_server_secrets(raw))
+        servers[name] = parse_server(name, raw)
     return servers
 
 
