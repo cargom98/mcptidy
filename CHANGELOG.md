@@ -12,10 +12,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - **Behavior change:** HTTP MCP server URLs must use HTTPS unless the host is loopback (`127.0.0.1`, `localhost`, `::1`, or another loopback address). Remote `http://` URLs are rejected for `audit`, `wrap`, `serve`, and `proxy`. Userinfo is stripped from server URLs before connect.
 - Upstream `tools/list` catalogs are capped at 20 pages, 512 tools per server, and 2048 tools across wrapped servers. Tool names and titles longer than 256 characters are skipped or clipped, descriptions are clipped at 2048 characters, and tools whose input schema exceeds 32 KiB are skipped. Pagination stops on repeated or oversized cursors.
 - Connection and call errors shown in server instructions, `search_tools` output, stderr, audit errors, and usage logs redact URLs and credential-like values such as bearer tokens and authorization headers.
+- **Behavior change:** hybrid search verifies SHA-256 hashes of the bundled `potion-base-4M` files before loading. If a hash or the `REVISION` pin does not match, search falls back to BM25 and logs a warning on stderr. Matching hashes keep the current hybrid ranking.
 - **Behavior change:** the localhost dashboard serves a recent usage window by default: the last 14 days of events, capped at 5,000 lines. Usage files older than 14 days are deleted when monitoring records an event or the dashboard starts. Search query storage stays on by default; the dashboard now shows a prominent note that queries are stored and that `--monitor-no-query` omits them.
 - **Behavior change:** FastMCP `call_tool` now runs the same argument schema checks as the stdio proxy before dispatch. Invalid arguments return a schema hint and are not forwarded.
 - **Behavior change:** OAuth browser login prints the local start URL on stderr. The full authorize URL, including `state`, is printed only when `--verbose` / `-v` is set.
 - **Behavior change:** `mcptidy auth logout <target>` deletes only that target's OAuth secrets. Other stored targets stay signed in.
+
+### Security
+
+- CI and release builds install from the universal hashed lockfile `requirements/ci.txt`. GitHub Actions are pinned to commit SHAs, and CI runs with `permissions: contents: read`.
+- PyPI publishing runs only from a published GitHub Release. `workflow_dispatch` can still publish to TestPyPI.
+- CI audits the locked dependency set with `pip-audit`.
+- Bundled potion-base-4M files are marked `-text` in `.gitattributes` so Windows checkouts keep the pinned SHA-256 bytes.
 
 ### Fixed
 
