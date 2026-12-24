@@ -7,6 +7,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- `mcptidy secrets list`, `mcptidy secrets delete`, `mcptidy secrets delete --all --yes`, and `mcptidy secrets update` manage secrets stored by mcptidy in the OS keychain. List output shows references only. Delete-all clears API-key secrets and OAuth sessions and requires `--yes`. Update reads the replacement value from a hidden prompt or stdin and never prints it.
+- The localhost setup page lists stored secret references and can delete one secret, delete all stored secrets after confirmation, or replace an API-key secret. Secret values are not returned. The new endpoints keep the existing loopback Host, CSRF, and cross-site checks.
+
+### Security
+
+- Secret list, delete, and update stay fail-closed on the OS keychain. A missing keychain stops the command and writes no plaintext secret file. Deleting a secret does not rewrite `mcp.json` or profiles into plaintext; existing keychain references remain, and the server cannot authenticate until the secret is stored again.
+- Keys saved only by fastmcp-apikey-oauth stay out of scope. mcptidy does not import that package's private helpers or delete its private keychain entries.
+
 ## [0.4.0] - 2026-12-23
 
 This release adds a localhost setup flow and changes how wrap and unwrap handle secrets.

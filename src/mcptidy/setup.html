@@ -115,6 +115,39 @@
         <button type="submit">Save key and connect</button>
       </form>
     </section>
+    <section id="secrets-panel">
+      <h2>Stored secrets</h2>
+      <p id="secrets-note">Secret values are never shown. Deleting a secret leaves keychain references in mcp.json and profiles.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Kind</th>
+            <th>Reference</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="secrets"></tbody>
+      </table>
+      <p class="empty hidden" id="secrets-empty">No secrets stored by mcptidy.</p>
+      <form class="key-form hidden" id="secret-update-form">
+        <h2 id="secret-update-title">Replace stored secret</h2>
+        <label>
+          <span>New value</span>
+          <input type="password" id="secret-update-value" autocomplete="off" required>
+        </label>
+        <div class="actions">
+          <button type="submit">Replace secret</button>
+          <button type="button" id="secret-update-cancel">Cancel</button>
+        </div>
+      </form>
+      <div class="actions">
+        <label class="tool-row">
+          <input type="checkbox" id="delete-all-confirm">
+          <span>Confirm delete all stored mcptidy secrets</span>
+        </label>
+        <button type="button" id="delete-all-secrets">Delete all stored secrets</button>
+      </div>
+    </section>
     <p class="error hidden" id="page-error"></p>
   </main>
   <script>
@@ -132,8 +165,18 @@
     const saveButton = document.getElementById("save-selection");
     const wrapButton = document.getElementById("wrap-selection");
     const wrapStatus = document.getElementById("wrap-status");
+    const secretsBody = document.getElementById("secrets");
+    const secretsEmpty = document.getElementById("secrets-empty");
+    const secretsNote = document.getElementById("secrets-note");
+    const secretUpdateForm = document.getElementById("secret-update-form");
+    const secretUpdateTitle = document.getElementById("secret-update-title");
+    const secretUpdateValue = document.getElementById("secret-update-value");
+    const secretUpdateCancel = document.getElementById("secret-update-cancel");
+    const deleteAllConfirm = document.getElementById("delete-all-confirm");
+    const deleteAllButton = document.getElementById("delete-all-secrets");
     let activeServer = null;
     let latest = null;
+    let activeSecretRef = null;
 
     function el(tag, text, className) {
       const node = document.createElement(tag);
@@ -272,9 +315,65 @@
       keyPanel.classList.remove("hidden");
     }
 
+    function renderSecrets(data) {
+      secretsBody.replaceChildren();
+      const secrets = data.secrets || [];
+      secretsEmpty.classList.toggle("hidden", secrets.length > 0);
+      if (data.note) secretsNote.textContent = data.note;
+      secrets.forEach((item) => {
+        const row = document.createElement("tr");
+        row.appendChild(el("td", item.kind || ""));
+        const refText = item.url ? (item.ref + " (" + item.url + ")") : (item.ref || "");
+        row.appendChild(el("td", refText));
+        const action = document.createElement("td");
+        if (item.kind === "api_key") {
+          const update = el("button", "Replace");
+          update.type = "button";
+          update.addEventListener("click", () => openSecretUpdate(item));
+          action.appendChild(update);
+        }
+        const remove = el("button", "Delete");
+        remove.type = "button";
+        remove.addEventListener("click", () => deleteSecret(item.ref));
+        action.appendChild(remove);
+        row.appendChild(action);
+        secretsBody.appendChild(row);
+      });
+    }
+
+    function openSecretUpdate(item) {
+      activeSecretRef = item.ref;
+      secretUpdateTitle.textContent = "Replace " + item.ref;
+      secretUpdateValue.value = "";
+      secretUpdateForm.classList.remove("hidden");
+    }
+
+    async function refreshSecrets() {
+      const data = await api("/api/secrets");
+      renderSecrets(data);
+      return data;
+    }
+
+    async function deleteSecret(ref) {
+      showError("");
+      try {
+        await api("/api/secrets/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ref }),
+        });
+        secretUpdateForm.classList.add("hidden");
+        activeSecretRef = null;
+        await refresh();
+      } catch (err) {
+        showError(err.message || String(err));
+      }
+    }
+
     async function refresh() {
       const data = await api("/api/servers");
       render(data);
+      await refreshSecrets();
       return data;
     }
 
@@ -329,6 +428,52 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(currentSelection()),
         });
+        await refresh();
+      } catch (err) {
+        showError(err.message || String(err));
+      }
+    });
+
+    secretUpdateForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!activeSecretRef) return;
+      showError("");
+      const value = secretUpdateValue.value;
+      secretUpdateValue.value = "";
+      try {
+        await api("/api/secrets/update", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ref: activeSecretRef, value }),
+        });
+        secretUpdateForm.classList.add("hidden");
+        activeSecretRef = null;
+        await refresh();
+      } catch (err) {
+        showError(err.message || String(err));
+      }
+    });
+
+    secretUpdateCancel.addEventListener("click", () => {
+      secretUpdateValue.value = "";
+      secretUpdateForm.classList.add("hidden");
+      activeSecretRef = null;
+    });
+
+    deleteAllButton.addEventListener("click", async () => {
+      showError("");
+      if (!deleteAllConfirm.checked) {
+        showError("Confirm delete all stored mcptidy secrets before continuing.");
+        return;
+      }
+      try {
+        await api("/api/secrets/delete-all", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ confirm: "delete-all" }),
+        });
+        deleteAllConfirm.checked = false;
+        secretUpdateForm.classList.add("hidden");
         await refresh();
       } catch (err) {
         showError(err.message || String(err));

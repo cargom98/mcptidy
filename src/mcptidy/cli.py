@@ -144,6 +144,48 @@ def build_parser() -> argparse.ArgumentParser:
     )
     logout.add_argument("target", help="Proxy slug, server name, or URL")
 
+    secrets_parser = sub.add_parser(
+        "secrets",
+        help="List, delete, or replace secrets stored by mcptidy in the OS keychain",
+    )
+    secrets_sub = secrets_parser.add_subparsers(dest="secrets_command", required=True)
+    secrets_list = secrets_sub.add_parser(
+        "list",
+        help="Show stored secret references. Secret values are never printed",
+    )
+    secrets_list.add_argument("--json", action="store_true", help="Print machine-readable JSON")
+    secrets_list.add_argument("--profile", help="Profile name used to reconstruct API-key references")
+    secrets_list.add_argument("--config", help="mcp.json path used to reconstruct API-key references")
+    secrets_delete = secrets_sub.add_parser(
+        "delete",
+        help="Delete one stored secret, or all mcptidy secrets with --all --yes",
+    )
+    secrets_delete.add_argument("ref", nargs="?", help="Keychain reference, account name, or OAuth target")
+    secrets_delete.add_argument(
+        "--all",
+        action="store_true",
+        help="Delete every secret mcptidy stored, including API keys and OAuth sessions",
+    )
+    secrets_delete.add_argument(
+        "--yes",
+        action="store_true",
+        help="Confirm a destructive delete-all. Required with --all",
+    )
+    secrets_delete.add_argument("--profile", help="Profile name used to reconstruct API-key references")
+    secrets_delete.add_argument("--config", help="mcp.json path used to reconstruct API-key references")
+    secrets_update = secrets_sub.add_parser(
+        "update",
+        help="Replace one stored API-key secret. The new value is read from a prompt or stdin and never printed",
+    )
+    secrets_update.add_argument("ref", help="Keychain reference or account name")
+    secrets_update.add_argument(
+        "--stdin",
+        action="store_true",
+        help="Read the replacement secret from stdin instead of a hidden prompt",
+    )
+    secrets_update.add_argument("--profile", help="Profile name used to reconstruct API-key references")
+    secrets_update.add_argument("--config", help="mcp.json path used to reconstruct API-key references")
+
     return parser
 
 
@@ -168,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
             return _cmd_dashboard(args)
         if args.command == "setup":
             return _cmd_setup(args)
+        if args.command == "secrets":
+            return _cmd_secrets(args)
     except BrokenPipeError:
         return 0
     except Exception as exc:
@@ -360,6 +404,101 @@ def _logout(store: Any, target: str) -> int:
     else:
         print("No OAuth token blobs matched that target.")
     return 0
+
+
+def _cmd_secrets(args: argparse.Namespace) -> int:
+    from mcptidy.keychain import KeychainUnavailable, assert_secure_keyring
+    from mcptidy.secret_admin import (
+        SecretAdminError,
+        delete_all_stored_secrets,
+        delete_stored_secret,
+        format_secret_table,
+        list_stored_secrets,
+        public_secret_list,
+        update_stored_secret,
+    )
+
+    try:
+        assert_secure_keyring()
+    except KeychainUnavailable as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    try:
+        if args.secrets_command == "list":
+            if args.json:
+                json.dump(
+                    public_secret_list(profile=args.profile, config_path=args.config),
+                    sys.stdout,
+                    indent=2,
+                )
+                sys.stdout.write("\n")
+            else:
+                sys.stdout.write(
+                    format_secret_table(list_stored_secrets(profile=args.profile, config_path=args.config))
+                )
+            return 0
+        if args.secrets_command == "delete":
+            if args.all:
+                if args.ref:
+                    print("mcptidy: pass either a secret reference or --all, not both.", file=sys.stderr)
+                    return 2
+                if not args.yes:
+                    listed = list_stored_secrets(profile=args.profile, config_path=args.config)
+                    sys.stdout.write(format_secret_table(listed))
+                    print(
+                        "Refusing to delete all stored secrets without confirmation. Re-run with --all --yes.",
+                        file=sys.stderr,
+                    )
+                    return 2
+                result = delete_all_stored_secrets(
+                    confirm=True,
+                    profile=args.profile,
+                    config_path=args.config,
+                )
+                print(f"Deleted {result['deleted_count']} stored secret(s).")
+                print(result["note"])
+                return 0
+            if not args.ref:
+                print("mcptidy: secrets delete needs a reference, or --all --yes.", file=sys.stderr)
+                return 2
+            result = delete_stored_secret(args.ref, profile=args.profile, config_path=args.config)
+            print(f"Deleted {result['ref']}.")
+            print(result["note"])
+            return 0
+        if args.secrets_command == "update":
+            value = _read_replacement_secret(stdin=bool(args.stdin))
+            result = update_stored_secret(
+                args.ref,
+                value,
+                profile=args.profile,
+                config_path=args.config,
+            )
+            print(f"Updated {result['ref']}.")
+            print(result["note"])
+            return 0
+    except SecretAdminError as exc:
+        print(f"mcptidy: {exc}", file=sys.stderr)
+        return 1
+    except KeychainUnavailable as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    return 2
+
+
+def _read_replacement_secret(*, stdin: bool) -> str:
+    if stdin:
+        value = sys.stdin.read()
+    else:
+        import getpass
+
+        value = getpass.getpass("New secret: ")
+    if value.endswith("\n"):
+        value = value[:-1]
+    if value.endswith("\r"):
+        value = value[:-1]
+    if value == "":
+        raise RuntimeError("A replacement secret value is required.")
+    return value
 
 
 def _slug_from_url(url: str) -> str:

@@ -19,10 +19,19 @@ from mcptidy.keychain import KeychainUnavailable, assert_secure_keyring, get_sec
 from mcptidy.log import get_logger
 from mcptidy.oauth_store import KeyringOAuthStore
 from mcptidy.redact import redact_upstream_error
+from mcptidy.secret_admin import (
+    DELETE_ALL_CONFIRM,
+    SecretAdminError,
+    delete_all_stored_secrets,
+    delete_stored_secret,
+    public_secret_list,
+    update_stored_secret,
+)
 from mcptidy.secrets import (
     apply_header_prefix,
     is_keychain_ref,
     is_secret_field,
+    remember_api_key_account,
     resolve_secret_value,
     secret_account,
 )
@@ -208,6 +217,7 @@ def store_api_keys(spec: ServerSpec, profile: str, values: dict[str, str]) -> No
                 "OS keychain did not persist the secret. "
                 "mcptidy will not store secrets in a plaintext file."
             )
+        remember_api_key_account(account)
 
 
 def spec_for_connect(
@@ -366,6 +376,51 @@ class SetupSession:
             "selection_saved": bool(saved.get("selection_saved")),
             "wrapped": wrapped,
         }
+
+    def list_secrets(self) -> dict[str, Any]:
+        payload = public_secret_list(profile=self.profile, config_path=self.config.path)
+        payload["note"] = (
+            "Secret values are never shown. Deleting a secret leaves keychain references "
+            "in mcp.json and profiles. The server cannot authenticate until the secret is stored again."
+        )
+        return payload
+
+    def delete_secret(self, ref: str) -> dict[str, Any]:
+        result = delete_stored_secret(ref, profile=self.profile, config_path=self.config.path)
+        self._reset_connection_state()
+        result["secrets"] = self.list_secrets()["secrets"]
+        return result
+
+    def delete_all_secrets(self, confirm: Any) -> dict[str, Any]:
+        if str(confirm or "") != DELETE_ALL_CONFIRM:
+            raise SetupError(
+                "Refusing to delete all stored secrets without confirmation. "
+                f"Pass confirm={DELETE_ALL_CONFIRM!r}."
+            )
+        result = delete_all_stored_secrets(
+            confirm=True,
+            profile=self.profile,
+            config_path=self.config.path,
+        )
+        self._reset_connection_state()
+        result["secrets"] = self.list_secrets()["secrets"]
+        return result
+
+    def update_secret(self, ref: str, value: Any) -> dict[str, Any]:
+        if value is None or str(value) == "":
+            raise SetupError("A replacement secret value is required")
+        result = update_stored_secret(
+            ref,
+            str(value),
+            profile=self.profile,
+            config_path=self.config.path,
+        )
+        result["secrets"] = self.list_secrets()["secrets"]
+        return result
+
+    def _reset_connection_state(self) -> None:
+        with self._lock:
+            self._state = {}
 
     def _mark(self, name: str, **fields: Any) -> None:
         with self._lock:
@@ -720,6 +775,14 @@ class SetupHandler(BaseHTTPRequestHandler):
             payload = asyncio.run(self.session.list_servers())
             self._send_json(payload)
             return
+        if parsed.path == "/api/secrets":
+            try:
+                payload = self.session.list_secrets()
+            except KeychainUnavailable as exc:
+                self._send_json({"error": str(exc)}, status=503)
+                return
+            self._send_json(payload)
+            return
         if parsed.path == "/favicon.ico":
             self.send_response(204)
             self._send_security_headers()
@@ -761,10 +824,25 @@ class SetupHandler(BaseHTTPRequestHandler):
                 payload = asyncio.run(self.session.wrap_selection())
                 self._send_json(payload)
                 return
+            if parsed.path == "/api/secrets/delete":
+                payload = self.session.delete_secret(str(body.get("ref") or ""))
+                self._send_json(payload)
+                return
+            if parsed.path == "/api/secrets/delete-all":
+                payload = self.session.delete_all_secrets(body.get("confirm"))
+                self._send_json(payload)
+                return
+            if parsed.path == "/api/secrets/update":
+                payload = self.session.update_secret(str(body.get("ref") or ""), body.get("value"))
+                self._send_json(payload)
+                return
         except KeychainUnavailable as exc:
             self._send_json({"error": str(exc)}, status=503)
             return
         except SetupError as exc:
+            self._send_json({"error": str(exc)}, status=400)
+            return
+        except SecretAdminError as exc:
             self._send_json({"error": str(exc)}, status=400)
             return
         self._send_json({"error": "not found"}, status=404)

@@ -186,6 +186,7 @@ Single remote server, without rewriting a multi-server file:
 uvx mcptidy proxy https://mcp.example.com/mcp
 uvx mcptidy auth status
 uvx mcptidy auth logout mcp-example-com
+uvx mcptidy secrets list
 ```
 
 Remote MCP URLs must use `https://`. Plain `http://` is accepted only for loopback hosts such as `127.0.0.1`, `localhost`, and `::1`. `file:`, `ftp:`, and other schemes are rejected.
@@ -193,6 +194,31 @@ Remote MCP URLs must use `https://`. Plain `http://` is accepted only for loopba
 HTTP entries use Streamable HTTP unless `type` or `transport` is `sse`, in which case mcptidy opens the legacy SSE transport. If that first attempt fails and the URL is not an OAuth challenge, mcptidy tries the other HTTP transport. A server that only speaks one of the two can still connect when the config is unmarked or mislabeled.
 
 On first OAuth run, `proxy` opens the system browser (authorization code + PKCE, with Dynamic Client Registration when the server supports it). stderr prints the local start URL. Pass `--verbose` to print the full authorize URL, including `state`. Tokens are stored with `keyring` under service `mcptidy`. `mcptidy auth logout TARGET` deletes only that target's stored OAuth secrets.
+
+## Stored secrets
+
+mcptidy stores API keys and OAuth sessions in the OS keychain under service `mcptidy`. List, delete, and replace those secrets by reference. Commands and the setup page never print the secret value.
+
+```bash
+uvx mcptidy secrets list
+uvx mcptidy secrets list --json
+uvx mcptidy secrets delete mcptidy-keychain:mcptidy:apikey:default:github:env:GITHUB_PERSONAL_ACCESS_TOKEN
+uvx mcptidy secrets delete notion
+uvx mcptidy secrets update mcptidy-keychain:mcptidy:apikey:default:github:env:GITHUB_PERSONAL_ACCESS_TOKEN
+uvx mcptidy secrets delete --all --yes
+```
+
+`secrets list` shows the kind and reference only. Pass `--json` for a machine-readable list. `--config PATH` and `--profile NAME` help reconstruct API-key references from a config or wrap profile.
+
+`secrets delete REF` removes one stored API key, or one OAuth target when `REF` is the target name used by `auth status`. `mcp.json` and profiles keep their keychain references. The server cannot authenticate until that secret is stored again.
+
+`secrets update REF` replaces one stored API-key secret. The command reads the new value from a hidden prompt, or from stdin with `--stdin`. The value is not printed and is not written to a profile, backup, or `mcp.json`. OAuth sessions are replaced by deleting the target and connecting again.
+
+`secrets delete --all` is the reset-all path for API keys and OAuth sessions. It refuses to run unless `--yes` is also passed.
+
+The localhost setup page has the same controls under **Stored secrets**: list references, replace an API key, delete one secret, and delete all after the confirmation checkbox. Those setup endpoints stay loopback-only and keep the existing Host, CSRF, and cross-site checks.
+
+Keys saved only by `fastmcp-apikey-oauth` stay out of scope. mcptidy does not read or delete that package's private keychain entries.
 
 ## Before / after `mcp.json`
 
@@ -301,6 +327,10 @@ Default ranking is **hybrid**. BM25 still uses `snake_case` / `camelCase` splitt
 | `mcptidy setup [--config PATH] [--client cursor\|vscode\|claude\|kiro\|windsurf] [--profile NAME] [--port N] [--timeout SECONDS] [--no-browser]` | Localhost setup page at `http://127.0.0.1:8788/` by default. Lists servers from the user's config, connects each one, and lets the user enable servers and tools before wrap. |
 | `mcptidy dashboard [--port N] [--no-browser]` | Localhost usage dashboard at `http://127.0.0.1:8787/` by default. |
 | `mcptidy auth status` / `mcptidy auth logout TARGET` | Inspect stored OAuth targets, or delete one target's keychain secrets. Other targets stay signed in. |
+| `mcptidy secrets list [--json] [--config PATH] [--profile NAME]` | List stored API-key and OAuth secret references. Secret values are never printed. |
+| `mcptidy secrets delete REF` | Delete one stored secret. `mcp.json` and profiles keep keychain references. |
+| `mcptidy secrets delete --all --yes` | Delete every secret mcptidy stored, including API keys and OAuth sessions. `--yes` is required. |
+| `mcptidy secrets update REF [--stdin]` | Replace one stored API-key secret from a hidden prompt or stdin. The value is never printed. |
 | `mcptidy --verbose` / `-v` | Debug logging. OAuth may then print the full authorize URL, including `state`. |
 
 Token counts use `tiktoken` `o200k_base`. If that encoding cannot be loaded, output labels a `chars/4` fallback. On a machine without a local tiktoken cache, the first `o200k_base` load may download that encoding. Later runs reuse the cache.
@@ -318,6 +348,7 @@ Cursor and Claude Code can already defer tool definitions. The audit still repor
 - Usage monitoring is on by default. Event files never store tokens, headers, argument values, or result bodies. Search query text is stored unless you pass `--monitor-no-query`. The dashboard shows that query-storage note. Pass `--no-monitor` to turn recording off. Usage files older than 14 days are deleted; the dashboard serves that recent window, capped at 5,000 events.
 - OAuth browser login prints the local start URL. The full authorize URL, including `state`, is printed only with `--verbose`.
 - `mcptidy auth logout TARGET` deletes only that target's OAuth secrets.
+- `mcptidy secrets list` shows stored secret references only. `secrets delete`, `secrets delete --all --yes`, and `secrets update` change keychain entries without printing values and without writing secrets into `mcp.json`, profiles, or backups. Delete-all requires `--yes`. After a delete, existing keychain references remain, and the server cannot authenticate until the secret is stored again. The setup page exposes the same list, delete, delete-all, and update actions behind the existing loopback Host and cross-site checks.
 - Static `Authorization: Bearer` headers in `mcp.json` are passed through to the upstream server, along with any other configured headers. Other headers do not disable OAuth: a 401 still starts browser login unless a bearer token is configured.
 - `mcptidy proxy --client-id` uses that pre-registered client with the authorization server issuer discovered for the MCP URL. Without `--client-id`, login still uses Dynamic Client Registration.
 - Collapsing `tools/list` changes discovery, not authorization. Search-first mode is on by default, so `call_tool` rejects tools this session has not discovered via `search_tools`. Pass `--no-require-search` to allow direct calls by name. Keep real access control on the upstream server.
