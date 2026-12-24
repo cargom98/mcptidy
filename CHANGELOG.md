@@ -7,6 +7,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
+This release adds commands and setup-page controls for secrets stored by mcptidy in the OS keychain.
+
+`mcptidy secrets list` shows references only. `secrets delete` removes one secret, `secrets delete --all --yes` clears API-key secrets and OAuth sessions, and `secrets update` replaces an API-key secret from a hidden prompt or stdin. Secret values are never printed.
+
+The localhost setup page lists stored secret references and can delete one secret, delete all stored secrets after confirmation, or replace an API-key secret.
+
 ### Added
 
 - `mcptidy secrets list`, `mcptidy secrets delete`, `mcptidy secrets delete --all --yes`, and `mcptidy secrets update` manage secrets stored by mcptidy in the OS keychain. List output shows references only. Delete-all clears API-key secrets and OAuth sessions and requires `--yes`. Update reads the replacement value from a hidden prompt or stdin and never prints it.
@@ -194,7 +202,8 @@ Behavior changes:
 
 - Wrapped HTTP 401 detection for `mcp` 2.x Streamable HTTP. `proxy`, `serve`, and `audit` start OAuth when the client wraps a 401/403 in `ExceptionGroup` or `MCPError` ([#2](https://github.com/cargom98/mcptidy/pull/2)).
 
-[Unreleased]: https://github.com/cargom98/mcptidy/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/cargom98/mcptidy/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/cargom98/mcptidy/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/cargom98/mcptidy/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/cargom98/mcptidy/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/cargom98/mcptidy/compare/v0.3.0...v0.3.1
