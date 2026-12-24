@@ -123,13 +123,25 @@ uvx mcptidy unwrap
 uvx mcptidy setup
 ```
 
+Default unwrap writes keychain references. Direct clients that start servers themselves need the original secret values; pass `--restore-secrets` in that case.
+
 Setup wrap refuses a second wrap while `mcp.json` already contains the mcptidy entry.
 
 `mcptidy wrap` on the command line is a separate path. It still uses `--min-tools` (default 15) and can leave smaller servers in `mcp.json`. Use the setup page when you want the single-entry result from the selection.
 
 ### After unwrap
 
-`unwrap` restores the original server entries, including any `fastmcp-apikey-oauth` launcher entries. It writes keychain references in place of secret values. Direct clients and launchers do not resolve `mcptidy-keychain:` references, so a restored API-key server may not authenticate until you put the key back in the form that client or launcher expects. The secret itself stays in the OS keychain under service `mcptidy`.
+`unwrap` restores the original server entries, including any `fastmcp-apikey-oauth` launcher entries. By default it writes keychain references in place of secret values. Direct clients and launchers do not resolve `mcptidy-keychain:` references, so a restored API-key server may not authenticate until the original secret is put back. The secret itself stays in the OS keychain under service `mcptidy`.
+
+Pass `--restore-secrets` when a direct client needs the original values in `mcp.json`:
+
+```bash
+uvx mcptidy unwrap --restore-secrets
+```
+
+That option reads each stored value from the OS keychain and writes it back into the restored config. Profiles and backups still keep keychain references. If the keychain is unavailable, or a referenced secret is missing, unwrap stops, leaves the current config unchanged, and does not print secret values.
+
+`unwrap` can be run again from the saved profile after a default unwrap. If `mcp.json` already contains keychain references and `~/.mcptidy/profiles/default.json` is still present, `uvx mcptidy unwrap --restore-secrets` restores the original secret values into that already-unwrapped config. Pass `--config PATH` when the file is not the path stored in the profile. Recovery needs the saved profile and the matching keychain entries.
 
 ### Transports and servers you own
 
@@ -260,7 +272,7 @@ After wrap from the setup page, the saved selection decides the wrapped set. Ser
 }
 ```
 
-The wrapped server definitions live in `~/.mcptidy/profiles/default.json` (mode `0600` on POSIX). Secret-like `env` and `headers` values are stored in the OS keychain; the profile and backup keep keychain references only. `unwrap` restores the original server entries from that profile and its backup, and writes those same references instead of putting secret values back into `mcp.json`.
+The wrapped server definitions live in `~/.mcptidy/profiles/default.json` (mode `0600` on POSIX). Secret-like `env` and `headers` values are stored in the OS keychain; the profile and backup keep keychain references only. Default `unwrap` restores the original server entries from that profile and its backup, and writes those same references instead of putting secret values back into `mcp.json`. `unwrap --restore-secrets` writes the original secret values from the OS keychain into the restored `mcp.json`.
 
 ## What the proxy exposes
 
@@ -321,7 +333,7 @@ Default ranking is **hybrid**. BM25 still uses `snake_case` / `camelCase` splitt
 | --- | --- |
 | `mcptidy audit [--config PATH] [--client cursor\|vscode\|claude\|kiro\|windsurf] [--json]` | Per-server tool counts, token estimates, wrap projection. One failed server does not abort the rest. |
 | `mcptidy wrap [--profile NAME] [--min-tools N] [--only s1,s2] [--exclude s1,s2] [--dry-run] [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | Collapse selected servers behind one `mcptidy` entry. Hybrid search, search-first mode, and monitoring are on by default and written into the generated `serve` args. |
-| `mcptidy unwrap [--profile NAME]` | Restore the original config. Secret values stay in the OS keychain; restored `env` and `headers` keep keychain references. |
+| `mcptidy unwrap [--profile NAME] [--restore-secrets]` | Restore the original config. Default unwrap keeps secret values in the OS keychain and writes keychain references. `--restore-secrets` writes the original secret values back into `mcp.json`. |
 | `mcptidy serve --profile NAME [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | Stdio proxy used by the rewritten `mcp.json`. Hybrid ranking, search-first mode, and monitoring are on by default. Search-first mode rejects undiscovered `call_tool` names. Monitoring records local usage events. |
 | `mcptidy proxy URL [--client-id ID] [--redirect-port PORT] [--name SLUG] [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | One remote HTTP/OAuth server over stdio. Hybrid ranking, search-first mode, and monitoring are on by default. |
 | `mcptidy setup [--config PATH] [--client cursor\|vscode\|claude\|kiro\|windsurf] [--profile NAME] [--port N] [--timeout SECONDS] [--no-browser]` | Localhost setup page at `http://127.0.0.1:8788/` by default. Lists servers from the user's config, connects each one, and lets the user enable servers and tools before wrap. |
@@ -343,7 +355,7 @@ Cursor and Claude Code can already defer tool definitions. The audit still repor
 - If no secure keyring backend is available, mcptidy fails closed. It does not write `tokens.json` or any other plaintext token file. Fail-closed checks always run; environment variables cannot select a plaintext or null keyring.
 - Concurrent OAuth store updates are serialized with a lock file under the mcptidy home directory. The lock file holds no token data.
 - Wrap profiles, backups, and usage logs are written under `~/.mcptidy/` with user-only permissions on POSIX.
-- Secret-like `env` and `headers` values found at wrap time are stored in the OS keychain under service `mcptidy`. Profiles, backups, and unwrap output keep keychain references, not the secret values. If the keychain is unavailable, wrap and unwrap fail closed and do not write a plaintext secret file.
+- Secret-like `env` and `headers` values found at wrap time are stored in the OS keychain under service `mcptidy`. Profiles, backups, and default unwrap output keep keychain references, not the secret values. `unwrap --restore-secrets` is the opt-in path that writes those original values back into `mcp.json`. If the keychain is unavailable, wrap and unwrap fail closed and do not write a plaintext secret file. A missing referenced secret also stops `--restore-secrets` and leaves the current config unchanged.
 - `mcptidy setup` stores API keys entered on the local page in the OS keychain under service `mcptidy`. The page shows connection state without secret values. A previously saved mcptidy key or OAuth token is reused. A key saved only by fastmcp-apikey-oauth is not reused yet, because that package has no supported public keychain read API; enter the key on the setup page so mcptidy can store it under its own reference. Setup binds to loopback only, rejects foreign `Host` headers, and rejects cross-site state-changing requests. A missing keychain stops setup and writes no secret file.
 - Usage monitoring is on by default. Event files never store tokens, headers, argument values, or result bodies. Search query text is stored unless you pass `--monitor-no-query`. The dashboard shows that query-storage note. Pass `--no-monitor` to turn recording off. Usage files older than 14 days are deleted; the dashboard serves that recent window, capped at 5,000 events.
 - OAuth browser login prints the local start URL. The full authorize URL, including `state`, is printed only with `--verbose`.

@@ -33,6 +33,7 @@ from mcptidy.secrets import (
     redact_config_secrets,
     redact_server_mapping,
     require_keychain_for_secrets,
+    restore_config_secrets,
 )
 from mcptidy.tokens import count_payload_tokens
 
@@ -570,6 +571,7 @@ def unwrap_config(
     config_path: str | None,
     client: str | None,
     profile: str,
+    restore_secrets: bool = False,
 ) -> dict[str, Any]:
     payload = load_profile(profile)
     original = payload.get("original")
@@ -579,11 +581,21 @@ def unwrap_config(
             original = json.loads(backup_file.read_text(encoding="utf-8"))
         else:
             raise RuntimeError("Profile is missing the original config and backup")
-    # Never restore plaintext secrets into mcp.json. Older profiles may still
-    # hold secret values; move those into the keychain and write references.
-    if config_has_plaintext_secrets(original) or payload_has_plaintext_secrets(payload):
-        require_keychain_for_secrets(original, payload)
-        original = redact_config_secrets(original, profile=profile, store=True)
+    secrets_restored = False
+    if restore_secrets:
+        # Resolve every keychain reference before touching mcp.json. A missing
+        # keychain or secret raises here and leaves the current config unchanged.
+        if payload_has_keychain_refs(original):
+            original = restore_config_secrets(original)
+            secrets_restored = True
+        elif config_has_plaintext_secrets(original):
+            secrets_restored = True
+    else:
+        # Never restore plaintext secrets into mcp.json. Older profiles may still
+        # hold secret values; move those into the keychain and write references.
+        if config_has_plaintext_secrets(original) or payload_has_plaintext_secrets(payload):
+            require_keychain_for_secrets(original, payload)
+            original = redact_config_secrets(original, profile=profile, store=True)
     target = Path(config_path).expanduser() if config_path else Path(payload["config_path"])
     if not target.is_file() and config_path is None:
         # Fall back to detecting a current config if the original path moved.
@@ -611,6 +623,7 @@ def unwrap_config(
         "profile": profile,
         "restored_servers": list(restored_map.keys()),
         "secrets_as_references": payload_has_keychain_refs(original),
+        "secrets_restored": secrets_restored,
     }
 
 

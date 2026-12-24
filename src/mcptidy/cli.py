@@ -92,6 +92,14 @@ def build_parser() -> argparse.ArgumentParser:
     unwrap = sub.add_parser("unwrap", help="Restore the original mcp.json from a saved profile")
     _add_config_flags(unwrap)
     unwrap.add_argument("--profile", default=DEFAULT_PROFILE, help="Profile name (default: default)")
+    unwrap.add_argument(
+        "--restore-secrets",
+        action="store_true",
+        help=(
+            "Read stored secret values from the OS keychain and write them back into the restored mcp.json. "
+            "Default unwrap writes keychain references and leaves secret values in the keychain"
+        ),
+    )
 
     serve = sub.add_parser("serve", help="Run the stdio proxy for a wrapped profile")
     serve.add_argument("--profile", required=True, help="Profile written by wrap")
@@ -269,9 +277,19 @@ async def _cmd_wrap(args: argparse.Namespace) -> int:
 
 
 def _cmd_unwrap(args: argparse.Namespace) -> int:
-    result = unwrap_config(config_path=args.config, client=args.client, profile=args.profile)
+    result = unwrap_config(
+        config_path=args.config,
+        client=args.client,
+        profile=args.profile,
+        restore_secrets=bool(args.restore_secrets),
+    )
     print(f"Restored {result['config']} from profile {result['profile']!r}.")
-    if result.get("secrets_as_references"):
+    if result.get("secrets_restored"):
+        print(
+            "Original secret values were restored from the OS keychain into the config. "
+            "Profiles and backups still keep keychain references."
+        )
+    elif result.get("secrets_as_references"):
         print(
             "API keys and other secrets stayed in the OS keychain. "
             "The restored config contains keychain references, not secret values."

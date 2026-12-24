@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -10,7 +11,7 @@ from mcptidy.cli import main
 from mcptidy.keychain import KeychainUnavailable
 from mcptidy.paths import profile_path
 from mcptidy.runtime import servers_from_profile
-from mcptidy.secrets import is_keychain_ref, resolve_server_secrets, secret_account
+from mcptidy.secrets import SecretRefError, is_keychain_ref, resolve_server_secrets, secret_account
 from mcptidy.wrap import unwrap_config, wrap_config
 
 DUMMY_ENV = "dummy-stdio-api-key-VALUE-9f3a"
@@ -349,3 +350,199 @@ async def test_wrap_launcher_env_secret_is_not_written(
     assert "fastmcp-apikey-oauth" not in servers["firecrawl"].args
     assert servers["firecrawl"].auth is not None
     assert servers["firecrawl"].auth["credentials"][0]["name"] == "EXAMPLE_API_KEY"
+
+
+async def _wrap_secret_config(config: Path, python_cmd: str, profile: str) -> dict:
+    original = {
+        "mcpServers": {
+            "stdio": _stdio_server(
+                python_cmd,
+                20,
+                "stdio",
+                env={"FIRECRAWL_API_KEY": DUMMY_ENV, "LOG_LEVEL": "info"},
+            ),
+            "remote": {
+                "url": "https://mcp.example.com/mcp",
+                "headers": {"Authorization": f"Bearer {DUMMY_HEADER}"},
+            },
+        },
+        "keep": True,
+    }
+    config.write_text(json.dumps(original, indent=2) + "\n", encoding="utf-8")
+    result = await wrap_config(
+        config_path=str(config),
+        client=None,
+        profile=profile,
+        min_tools=1,
+        only=set(),
+        exclude=set(),
+        dry_run=False,
+        tool_counts={"stdio": 20, "remote": 20},
+    )
+    return {"original": original, "wrap": result}
+
+
+@pytest.mark.asyncio
+async def test_unwrap_restore_secrets_writes_dummy_values(
+    tmp_path, mcptidy_home, python_cmd, memory_keyring
+):
+    config = tmp_path / "mcp.json"
+    wrapped = await _wrap_secret_config(config, python_cmd, "restore")
+    result = unwrap_config(
+        config_path=str(config),
+        client=None,
+        profile="restore",
+        restore_secrets=True,
+    )
+    restored_text = config.read_text(encoding="utf-8")
+    restored = json.loads(restored_text)
+    assert restored["keep"] is True
+    assert "mcptidy" not in restored["mcpServers"]
+    assert restored["mcpServers"]["stdio"]["env"]["FIRECRAWL_API_KEY"] == DUMMY_ENV
+    assert restored["mcpServers"]["stdio"]["env"]["LOG_LEVEL"] == "info"
+    assert restored["mcpServers"]["remote"]["headers"]["Authorization"] == f"Bearer {DUMMY_HEADER}"
+    assert result["secrets_restored"] is True
+    assert result["secrets_as_references"] is False
+    profile_text = profile_path("restore").read_text(encoding="utf-8")
+    backup_text = Path(wrapped["wrap"]["backup_path"]).read_text(encoding="utf-8")
+    _assert_dummy_absent(profile_text, DUMMY_ENV, DUMMY_HEADER)
+    _assert_dummy_absent(backup_text, DUMMY_ENV, DUMMY_HEADER)
+    _assert_dummy_absent(_home_texts(mcptidy_home), DUMMY_ENV, DUMMY_HEADER)
+    profile = json.loads(profile_text)
+    assert is_keychain_ref(profile["original"]["mcpServers"]["stdio"]["env"]["FIRECRAWL_API_KEY"])
+    assert is_keychain_ref(profile["original"]["mcpServers"]["remote"]["headers"]["Authorization"])
+    stored = {username: value for (_service, username), value in memory_keyring._data.items()}
+    assert stored[secret_account("restore", "stdio", "env", "FIRECRAWL_API_KEY")] == DUMMY_ENV
+    assert list(mcptidy_home.rglob("tokens.json")) == []
+    assert list(tmp_path.rglob("tokens.json")) == []
+    if os.name != "nt":
+        assert (config.stat().st_mode & 0o777) == 0o600
+
+
+@pytest.mark.asyncio
+async def test_unwrap_restore_secrets_recovers_already_unwrapped_config(
+    tmp_path, mcptidy_home, python_cmd, memory_keyring
+):
+    config = tmp_path / "mcp.json"
+    await _wrap_secret_config(config, python_cmd, "recover")
+    unwrap_config(config_path=str(config), client=None, profile="recover")
+    referenced = config.read_text(encoding="utf-8")
+    _assert_dummy_absent(referenced, DUMMY_ENV, DUMMY_HEADER)
+    assert "mcptidy-keychain:" in referenced
+    result = unwrap_config(
+        config_path=str(config),
+        client=None,
+        profile="recover",
+        restore_secrets=True,
+    )
+    restored = json.loads(config.read_text(encoding="utf-8"))
+    assert restored["mcpServers"]["stdio"]["env"]["FIRECRAWL_API_KEY"] == DUMMY_ENV
+    assert restored["mcpServers"]["remote"]["headers"]["Authorization"] == f"Bearer {DUMMY_HEADER}"
+    assert result["secrets_restored"] is True
+    profile_text = profile_path("recover").read_text(encoding="utf-8")
+    _assert_dummy_absent(profile_text, DUMMY_ENV, DUMMY_HEADER)
+    assert "mcptidy-keychain:" in profile_text
+
+
+@pytest.mark.asyncio
+async def test_unwrap_restore_secrets_missing_keychain_fails_closed(
+    tmp_path, mcptidy_home, python_cmd, monkeypatch, memory_keyring
+):
+    config = tmp_path / "mcp.json"
+    await _wrap_secret_config(config, python_cmd, "nokeyring")
+    unwrap_config(config_path=str(config), client=None, profile="nokeyring")
+    before = config.read_text(encoding="utf-8")
+    _install_keyring(monkeypatch, FailKeyring())
+    with pytest.raises(KeychainUnavailable, match="plaintext file"):
+        unwrap_config(
+            config_path=str(config),
+            client=None,
+            profile="nokeyring",
+            restore_secrets=True,
+        )
+    assert config.read_text(encoding="utf-8") == before
+    _assert_dummy_absent(config.read_text(encoding="utf-8"), DUMMY_ENV, DUMMY_HEADER)
+    assert list(tmp_path.rglob("tokens.json")) == []
+    assert list(mcptidy_home.rglob("tokens.json")) == []
+
+
+@pytest.mark.asyncio
+async def test_unwrap_restore_secrets_missing_secret_fails_closed(
+    tmp_path, mcptidy_home, python_cmd, memory_keyring
+):
+    config = tmp_path / "mcp.json"
+    await _wrap_secret_config(config, python_cmd, "missing")
+    wrapped_text = config.read_text(encoding="utf-8")
+    account = secret_account("missing", "stdio", "env", "FIRECRAWL_API_KEY")
+    memory_keyring.delete_password("mcptidy", account)
+    with pytest.raises(SecretRefError, match="no secret"):
+        unwrap_config(
+            config_path=str(config),
+            client=None,
+            profile="missing",
+            restore_secrets=True,
+        )
+    assert config.read_text(encoding="utf-8") == wrapped_text
+    _assert_dummy_absent(config.read_text(encoding="utf-8"), DUMMY_ENV, DUMMY_HEADER)
+    restored_attempt = json.loads(config.read_text(encoding="utf-8"))
+    assert "mcptidy" in restored_attempt["mcpServers"]
+    assert list(tmp_path.rglob("tokens.json")) == []
+
+
+@pytest.mark.asyncio
+async def test_cli_unwrap_restore_secrets_does_not_print_values(
+    tmp_path, mcptidy_home, python_cmd, memory_keyring, capsys
+):
+    config = tmp_path / "mcp.json"
+    await _wrap_secret_config(config, python_cmd, "cli-restore")
+    code = main(
+        [
+            "unwrap",
+            "--config",
+            str(config),
+            "--profile",
+            "cli-restore",
+            "--restore-secrets",
+        ]
+    )
+    captured = capsys.readouterr()
+    assert code == 0
+    restored = json.loads(config.read_text(encoding="utf-8"))
+    assert restored["mcpServers"]["stdio"]["env"]["FIRECRAWL_API_KEY"] == DUMMY_ENV
+    assert DUMMY_ENV not in captured.out
+    assert DUMMY_ENV not in captured.err
+    assert DUMMY_HEADER not in captured.out
+    assert DUMMY_HEADER not in captured.err
+    assert "restored from the OS keychain" in captured.out
+
+
+@pytest.mark.asyncio
+async def test_cli_unwrap_restore_secrets_missing_secret_hides_values(
+    tmp_path, mcptidy_home, python_cmd, memory_keyring, capsys
+):
+    config = tmp_path / "mcp.json"
+    await _wrap_secret_config(config, python_cmd, "cli-missing")
+    before = config.read_text(encoding="utf-8")
+    memory_keyring.delete_password(
+        "mcptidy",
+        secret_account("cli-missing", "remote", "headers", "Authorization"),
+    )
+    code = main(
+        [
+            "unwrap",
+            "--config",
+            str(config),
+            "--profile",
+            "cli-missing",
+            "--restore-secrets",
+        ]
+    )
+    captured = capsys.readouterr()
+    assert code == 1
+    assert config.read_text(encoding="utf-8") == before
+    assert DUMMY_ENV not in captured.out
+    assert DUMMY_ENV not in captured.err
+    assert DUMMY_HEADER not in captured.out
+    assert DUMMY_HEADER not in captured.err
+    assert "no secret" in captured.err
+    _assert_dummy_absent(config.read_text(encoding="utf-8"), DUMMY_ENV, DUMMY_HEADER)
