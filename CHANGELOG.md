@@ -7,6 +7,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- `mcptidy unwrap --restore-secrets` reads original secret values from the OS keychain (service `mcptidy`) and writes them back into the restored `mcp.json`. Plain `unwrap` still writes keychain references. The option can be run again from a saved profile after a default unwrap, including when `mcp.json` is already unwrapped and still holds those references.
+
+### Security
+
+- `--restore-secrets` fails closed if the OS keychain is unavailable or a referenced secret is missing. Unwrap then leaves the current config unchanged, writes no partial or plaintext fallback file, and does not print secret values. Profiles and backups continue to store keychain references. Restored configs keep the existing atomic, user-only writes.
+
 ## [0.5.0] - 2026-12-24
 
 This release adds commands and setup-page controls for secrets stored by mcptidy in the OS keychain.

@@ -1,8 +1,8 @@
 """Move secret-like env and header values into the OS keychain.
 
-Profiles, backups, and restored configs store keychain references. Secret
-values stay in the keychain. A missing keychain fails closed and never
-falls back to a plaintext file.
+Profiles, backups, and default unwrap output store keychain references.
+Secret values stay in the keychain unless unwrap is asked to restore them.
+A missing keychain fails closed and never falls back to a plaintext file.
 """
 
 from __future__ import annotations
@@ -534,3 +534,27 @@ def resolve_config_secrets(data: dict[str, Any]) -> dict[str, Any]:
             if isinstance(raw, dict):
                 mapping[name] = resolve_server_secrets(raw)
     return resolved
+
+
+def restore_config_secrets(data: dict[str, Any]) -> dict[str, Any]:
+    """Replace keychain references with stored values. Fail closed on any miss.
+
+    Unlike ``resolve_config_secrets``, this keeps the original config shape: it
+    does not inject launcher credentials or apply header prefixes. Every
+    reference is resolved before the restored object is returned.
+    """
+
+    restored = json.loads(json.dumps(data))
+    if payload_has_keychain_refs(restored):
+        assert_secure_keyring()
+    return _restore_secret_refs(restored)
+
+
+def _restore_secret_refs(value: Any) -> Any:
+    if is_keychain_ref(value):
+        return resolve_secret_value(value)
+    if isinstance(value, dict):
+        return {key: _restore_secret_refs(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_restore_secret_refs(item) for item in value]
+    return value
