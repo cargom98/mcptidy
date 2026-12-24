@@ -12,10 +12,18 @@ import re
 from typing import Any
 
 from mcptidy.config import ensure_mapping, locate_server_maps
-from mcptidy.keychain import KEYRING_SERVICE, KeychainUnavailable, assert_secure_keyring, get_secret, set_secret
+from mcptidy.keychain import (
+    KEYRING_SERVICE,
+    KeychainUnavailable,
+    assert_secure_keyring,
+    delete_secret,
+    get_secret,
+    set_secret,
+)
 
 REF_PREFIX = "mcptidy-keychain:"
 _ACCOUNT_PREFIX = "apikey:"
+SECRET_INDEX_USER = "secret-index"
 _SECRET_FIELDS = ("env", "headers", "envHttpHeaders")
 
 _SECRET_HEADER_NAMES = {
@@ -171,6 +179,61 @@ def _store_secret(account: str, value: str) -> None:
             "OS keychain did not persist the secret. "
             "mcptidy will not store secrets in a plaintext file."
         )
+    remember_api_key_account(account)
+
+
+def list_indexed_api_key_accounts() -> list[str]:
+    raw = get_secret(SECRET_INDEX_USER)
+    if not raw:
+        return []
+    try:
+        loaded = json.loads(raw)
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(loaded, list):
+        return []
+    accounts: list[str] = []
+    seen: set[str] = set()
+    for item in loaded:
+        account = str(item)
+        if not account.startswith(_ACCOUNT_PREFIX) or account in seen:
+            continue
+        seen.add(account)
+        accounts.append(account)
+    return accounts
+
+
+def remember_api_key_account(account: str) -> None:
+    if not account.startswith(_ACCOUNT_PREFIX):
+        return
+    accounts = list_indexed_api_key_accounts()
+    if account in accounts:
+        return
+    accounts.append(account)
+    set_secret(SECRET_INDEX_USER, json.dumps(accounts))
+
+
+def forget_api_key_account(account: str) -> None:
+    accounts = [item for item in list_indexed_api_key_accounts() if item != account]
+    if accounts:
+        set_secret(SECRET_INDEX_USER, json.dumps(accounts))
+        return
+    delete_secret(SECRET_INDEX_USER)
+
+
+def replace_api_key_index(accounts: list[str]) -> None:
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for item in accounts:
+        account = str(item)
+        if not account.startswith(_ACCOUNT_PREFIX) or account in seen:
+            continue
+        seen.add(account)
+        cleaned.append(account)
+    if cleaned:
+        set_secret(SECRET_INDEX_USER, json.dumps(cleaned))
+        return
+    delete_secret(SECRET_INDEX_USER)
 
 
 def redact_server_entry(

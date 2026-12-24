@@ -486,7 +486,7 @@ def test_setup_rejects_foreign_host_and_cross_site_post(tmp_path, memory_keyring
     httpd, port = _start_setup(config)
     try:
         foreign = f"evil.example:{port}"
-        for path in ("/", "/api/servers"):
+        for path in ("/", "/api/servers", "/api/secrets"):
             status, headers, body = _http_exchange(port, path, foreign)
             assert status == 400, path
             assert b"invalid host" in body
@@ -551,3 +551,80 @@ def test_setup_missing_keychain_fails_closed(tmp_path, mcptidy_home, monkeypatch
     assert DUMMY_STDIO not in before
     assert list(mcptidy_home.rglob("tokens.json")) == []
     assert list(tmp_path.rglob("tokens.json")) == []
+
+
+def test_setup_secrets_list_update_delete_and_reject_cross_site(tmp_path, mcptidy_home, memory_keyring):
+    from mcptidy.secrets import make_keychain_ref
+
+    config = tmp_path / "mcp.json"
+    account = secret_account("default", "keyed", "env", "EXAMPLE_API_KEY")
+    ref = make_keychain_ref(account)
+    _write(
+        config,
+        {
+            "mcpServers": {
+                "keyed": {
+                    "command": "npx",
+                    "args": ["server"],
+                    "env": {"EXAMPLE_API_KEY": ref},
+                }
+            }
+        },
+    )
+    memory_keyring.set_password("mcptidy", account, DUMMY_STDIO)
+    httpd, port = _start_setup(config)
+    try:
+        html = urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5).read().decode("utf-8")
+        assert "Stored secrets" in html
+        assert "innerHTML" not in html
+        listed = _get_json(port, "/api/secrets")
+        blob = json.dumps(listed)
+        assert DUMMY_STDIO not in blob
+        assert any(item["ref"] == ref for item in listed["secrets"])
+        csrf = _get_json(port, "/api/servers")["csrf_token"]
+
+        missing_status, _, missing_body = _http_exchange(
+            port,
+            "/api/secrets/delete",
+            f"127.0.0.1:{port}",
+            method="POST",
+            body=json.dumps({"ref": ref}).encode("utf-8"),
+        )
+        assert missing_status == 403
+        assert b"cross-site request rejected" in missing_body
+        assert memory_keyring.get_password("mcptidy", account) == DUMMY_STDIO
+
+        updated = _post_json(
+            port,
+            "/api/secrets/update",
+            {"ref": ref, "value": DUMMY_HTTP},
+            csrf,
+        )
+        assert updated["updated"] is True
+        assert DUMMY_STDIO not in json.dumps(updated)
+        assert DUMMY_HTTP not in json.dumps(updated)
+        assert memory_keyring.get_password("mcptidy", account) == DUMMY_HTTP
+
+        refused = None
+        try:
+            _post_json(port, "/api/secrets/delete-all", {"confirm": "nope"}, csrf)
+        except urllib.error.HTTPError as exc:
+            refused = exc
+        assert refused is not None
+        assert refused.code == 400
+        assert memory_keyring.get_password("mcptidy", account) == DUMMY_HTTP
+
+        deleted = _post_json(port, "/api/secrets/delete", {"ref": ref}, csrf)
+        assert deleted["deleted"] is True
+        assert DUMMY_HTTP not in json.dumps(deleted)
+        assert memory_keyring.get_password("mcptidy", account) is None
+        assert DUMMY_HTTP not in _home_texts(mcptidy_home)
+        assert "mcptidy-keychain:" in config.read_text(encoding="utf-8")
+
+        memory_keyring.set_password("mcptidy", account, DUMMY_STDIO)
+        cleared = _post_json(port, "/api/secrets/delete-all", {"confirm": "delete-all"}, csrf)
+        assert cleared["deleted"] is True
+        assert DUMMY_STDIO not in json.dumps(cleared)
+        assert memory_keyring.get_password("mcptidy", account) is None
+    finally:
+        _stop_setup(httpd)
