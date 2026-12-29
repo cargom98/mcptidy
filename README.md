@@ -299,7 +299,7 @@ The wrapped server definitions live in `~/.mcptidy/profiles/default.json` (mode 
 The host sees two flat-argument tools:
 
 - `search_tools(query="", limit=5, server=None)` returns compact lines: qualified name, short signature, one-line summary. An empty or omitted query lists the wrapped servers with tool counts and status; pass `server="<name>"` to list tools from one server.
-- `call_tool(tool_name, arguments=None)` validates the flat argument object and dispatches to the upstream server.
+- `call_tool(tool_name, arguments=None)` validates the flat argument object and dispatches to the upstream server. Upstream tool errors and mcptidy's own failures are returned as MCP tool errors (`isError: true`).
 
 The MCP server `instructions` also name each wrapped server, its tool count, and whether it connected or is unavailable, so clients see the wrapped catalog as soon as they connect.
 

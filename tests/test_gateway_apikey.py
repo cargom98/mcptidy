@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from keyring.backends.fail import Keyring as FailKeyring
 from mcp import Client
+from tests.helpers import result_text
 
 from mcptidy.keychain import KeychainUnavailable
 from mcptidy.paths import profile_path
@@ -140,7 +141,7 @@ async def test_stdio_api_key_from_keychain_works_through_gateway(
         search = await runtime.search_tools(query="delete invoice", server="keyed")
         assert "keyed_delete_invoice" in search
         called = await runtime.call_tool("keyed/keyed_delete_invoice", {"invoice_id": "inv_9"})
-        assert "deleted:inv_9" in called
+        assert "deleted:inv_9" in result_text(called)
         _assert_no_plaintext(mcptidy_home, DUMMY_STDIO)
     finally:
         await runtime.aclose()
@@ -204,7 +205,7 @@ async def test_http_api_key_from_keychain_works_through_gateway(
             search = await runtime.search_tools(query="getUserProfile", server="local")
             assert "local_getUserProfile" in search
             called = await runtime.call_tool("local/local_getUserProfile", {"user_id": "u7"})
-            assert "profile:u7" in called
+            assert "profile:u7" in result_text(called)
             _assert_no_plaintext(mcptidy_home, DUMMY_HTTP)
         finally:
             await runtime.aclose()
@@ -285,7 +286,7 @@ async def test_launcher_http_injects_header_from_keychain(
             search = await runtime.search_tools(query="getUserProfile", server="catalog")
             assert "proxy_getUserProfile" in search
             called = await runtime.call_tool("catalog/proxy_getUserProfile", {"user_id": "u3"})
-            assert "profile:u3" in called
+            assert "profile:u3" in result_text(called)
             _assert_no_plaintext(mcptidy_home, DUMMY_HTTP)
         finally:
             await runtime.aclose()

@@ -4,6 +4,7 @@ import json
 
 import pytest
 from mcp import Client
+from tests.helpers import result_is_error, result_text
 
 from mcptidy.catalog import IndexedTool
 from mcptidy.cli import main
@@ -141,7 +142,8 @@ async def test_require_search_off_allows_direct_call():
     runtime = _runtime_with_servers()
     runtime._clients = {"github": upstream, "billing": upstream}
     result = await runtime.call_tool("billing/delete_invoice", {"id": "inv_1"})
-    assert result == "called:delete_invoice"
+    assert result_text(result) == "called:delete_invoice"
+    assert result_is_error(result) is False
     assert upstream.calls == [("delete_invoice", {"id": "inv_1"})]
 
 
@@ -149,15 +151,19 @@ async def test_require_search_off_allows_direct_call():
 async def test_require_search_rejects_undiscovered_without_upstream_call():
     runtime, upstream = _strict_runtime()
     blocked = await runtime.call_tool("billing/delete_invoice", {"id": "inv_1"})
-    assert "has not been discovered" in blocked
-    assert "search_tools" in blocked
-    assert "invoice_id" not in blocked
-    assert "id:" not in blocked
+    blocked_text = result_text(blocked)
+    assert "has not been discovered" in blocked_text
+    assert "search_tools" in blocked_text
+    assert "invoice_id" not in blocked_text
+    assert "id:" not in blocked_text
+    assert result_is_error(blocked) is True
     assert upstream.calls == []
     unknown = await runtime.call_tool("billing/missing_tool", {"id": "x"})
-    assert "Unknown tool" in unknown
-    assert "search_tools" in unknown
-    assert "create_issue(" not in unknown
+    unknown_text = result_text(unknown)
+    assert "Unknown tool" in unknown_text
+    assert "search_tools" in unknown_text
+    assert "create_issue(" not in unknown_text
+    assert result_is_error(unknown) is True
     assert upstream.calls == []
 
 
@@ -173,7 +179,8 @@ async def test_empty_search_does_not_unlock_tools():
     assert "create_issue" not in catalog
     assert "delete_invoice" not in catalog
     blocked = await runtime.call_tool("delete_invoice", {"id": "inv_1"})
-    assert "has not been discovered" in blocked
+    assert "has not been discovered" in result_text(blocked)
+    assert result_is_error(blocked) is True
     assert upstream.calls == []
 
 
@@ -185,21 +192,24 @@ async def test_query_and_server_search_unlock_returned_tools():
     assert "delete_invoice" not in found
     assert "list_pull_requests" not in found
     created = await runtime.call_tool("create_issue", {"id": "i1"})
-    assert created == "called:create_issue"
+    assert result_text(created) == "called:create_issue"
+    assert result_is_error(created) is False
     still_locked = await runtime.call_tool("billing/delete_invoice", {"id": "inv_1"})
-    assert "has not been discovered" in still_locked
+    assert "has not been discovered" in result_text(still_locked)
+    assert result_is_error(still_locked) is True
     listed = await runtime.search_tools(server="billing")
     assert "billing/delete_invoice" in listed
     assert "github/create_issue" not in listed
     deleted = await runtime.call_tool("billing/delete_invoice", {"id": "inv_1"})
-    assert deleted == "called:delete_invoice"
+    assert result_text(deleted) == "called:delete_invoice"
     partial = await runtime.search_tools(query="", server="github", limit=1)
     assert "github/create_issue" in partial
     assert "github/list_pull_requests" not in partial
     locked_rest = await runtime.call_tool("github/list_pull_requests", {"id": "1"})
-    assert "has not been discovered" in locked_rest
+    assert "has not been discovered" in result_text(locked_rest)
     invalid = await runtime.call_tool("billing/delete_invoice", {})
-    assert "missing required argument" in invalid
+    assert "missing required argument" in result_text(invalid)
+    assert result_is_error(invalid) is True
     assert upstream.calls == [
         ("create_issue", {"id": "i1"}),
         ("delete_invoice", {"id": "inv_1"}),
