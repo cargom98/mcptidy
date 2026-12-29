@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import difflib
 import json
+import re
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from mcptidy import __version__
 from mcptidy.config import (
     McpConfig,
     ensure_mapping,
@@ -43,6 +45,7 @@ DEFAULT_REQUIRE_SEARCH = True
 DEFAULT_MONITOR = True
 DEFAULT_SEARCH_MODE = "hybrid"
 SEARCH_MODES = ("bm25", "hybrid")
+_PIN_VERSION = re.compile(r"^[0-9][A-Za-z0-9._+-]*$")
 
 
 def parse_name_list(value: str | None) -> set[str]:
@@ -102,6 +105,25 @@ def _normalize_mode(mode: str | None) -> str:
     return DEFAULT_SEARCH_MODE
 
 
+def normalize_pin_version(value: str) -> str:
+    text = str(value).strip()
+    if text.lower().startswith("mcptidy"):
+        raise ValueError("--pin takes a version such as 0.5.0, not a package requirement")
+    if not text or not _PIN_VERSION.fullmatch(text):
+        raise ValueError(f"Invalid --pin version {value!r}. Use a version such as 0.5.0")
+    return text
+
+
+def gateway_requirement(*, pin: bool = True, pin_version: str | None = None) -> str:
+    """Return the uvx package token written into the generated gateway entry."""
+
+    if pin_version is not None:
+        return f"mcptidy=={normalize_pin_version(pin_version)}"
+    if not pin:
+        return "mcptidy"
+    return f"mcptidy=={__version__}"
+
+
 def mcptidy_server_entry(
     profile: str,
     *,
@@ -109,8 +131,10 @@ def mcptidy_server_entry(
     monitor: bool = DEFAULT_MONITOR,
     monitor_no_query: bool = False,
     mode: str = DEFAULT_SEARCH_MODE,
+    pin: bool = True,
+    pin_version: str | None = None,
 ) -> dict[str, Any]:
-    args = ["mcptidy", "serve", "--profile", profile]
+    args = [gateway_requirement(pin=pin, pin_version=pin_version), "serve", "--profile", profile]
     # Write the effective flags so generated mcp.json stays explicit. Older
     # configs that omit them still pick up serve's defaults.
     args.extend(["--mode", _normalize_mode(mode)])
@@ -160,6 +184,8 @@ def build_wrapped_config(
     monitor_no_query: bool = False,
     mode: str = DEFAULT_SEARCH_MODE,
     drop_names: list[str] | None = None,
+    pin: bool = True,
+    pin_version: str | None = None,
 ) -> dict[str, Any]:
     new_data = json.loads(json.dumps(config.data))
     for name in [*wrapped_names, *(drop_names or [])]:
@@ -176,6 +202,8 @@ def build_wrapped_config(
         monitor=monitor,
         monitor_no_query=monitor_no_query,
         mode=mode,
+        pin=pin,
+        pin_version=pin_version,
     )
     ensure_mapping(new_data, target).clear()
     ensure_mapping(new_data, target).update(servers)
@@ -377,7 +405,12 @@ async def wrap_config(
     enabled_tools: dict[str, list[str]] | None = None,
     server_tools: dict[str, Any] | None = None,
     selection_saved: bool | None = None,
+    pin: bool = True,
+    pin_version: str | None = None,
 ) -> dict[str, Any]:
+    if pin_version is not None:
+        pin_version = normalize_pin_version(pin_version)
+        pin = True
     config = resolve_config(config_path, client)
     _require_config_path(config.path)
     already_wrapped = any(is_mcptidy_entry(name, spec) for name, spec in config.servers.items())
@@ -432,6 +465,8 @@ async def wrap_config(
         monitor_no_query=monitor_no_query,
         mode=search_mode,
         drop_names=drop_names,
+        pin=pin,
+        pin_version=pin_version,
     )
     before = config.path.read_text(encoding="utf-8")
     after = json.dumps(new_data, indent=2, ensure_ascii=False) + "\n"

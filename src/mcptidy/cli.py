@@ -87,6 +87,16 @@ def build_parser() -> argparse.ArgumentParser:
         default="hybrid",
         help="Search mode written into the generated mcptidy serve args (default: hybrid). Use --mode bm25 to opt out",
     )
+    wrap.add_argument(
+        "--pin",
+        metavar="VERSION",
+        help="Pin the generated uvx launcher to this mcptidy version (default: the running version)",
+    )
+    wrap.add_argument(
+        "--no-pin",
+        action="store_true",
+        help="Write an unpinned uvx mcptidy launcher instead of pinning to the running version",
+    )
     _add_search_monitor_flags(wrap, wrap=True)
 
     unwrap = sub.add_parser("unwrap", help="Restore the original mcp.json from a saved profile")
@@ -240,6 +250,8 @@ async def _cmd_audit(args: argparse.Namespace) -> int:
 
 
 async def _cmd_wrap(args: argparse.Namespace) -> int:
+    if args.no_pin and args.pin:
+        raise RuntimeError("pass either --pin VERSION or --no-pin, not both")
     result = await wrap_config(
         config_path=args.config,
         client=args.client,
@@ -252,6 +264,8 @@ async def _cmd_wrap(args: argparse.Namespace) -> int:
         monitor=args.monitor,
         monitor_no_query=args.monitor_no_query,
         mode=args.mode,
+        pin=not args.no_pin,
+        pin_version=args.pin,
     )
     from mcptidy.wrap import format_kept_reasons
 

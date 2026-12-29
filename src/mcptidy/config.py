@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -79,6 +80,133 @@ def _as_str_dict(value: Any) -> dict[str, str]:
 def command_basename(command: str) -> str:
     text = str(command).replace("\\", "/").rstrip("/")
     return text.rsplit("/", 1)[-1]
+
+
+_COMMAND_SUFFIXES = (".exe", ".cmd", ".bat", ".ps1")
+_PYTHON_COMMANDS = {"python", "python3", "py"}
+_UVX_COMMANDS = {"uvx"}
+_UV_COMMANDS = {"uv"}
+_REQUIREMENT_NAME = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)")
+# uvx options that take a separate value. Boolean flags are skipped by the leading "-".
+_UVX_FLAGS_WITH_VALUE = {
+    "--from",
+    "--with",
+    "--with-editable",
+    "--with-requirements",
+    "--constraints",
+    "-c",
+    "--build-constraints",
+    "-b",
+    "--overrides",
+    "--python",
+    "-p",
+    "--index",
+    "--default-index",
+    "--index-url",
+    "-i",
+    "--extra-index-url",
+    "--find-links",
+    "-f",
+    "--cache-dir",
+    "--directory",
+    "--project",
+    "--config-file",
+    "--color",
+    "--allow-insecure-host",
+    "--keyring-provider",
+    "--link-mode",
+    "--resolution",
+    "--prerelease",
+    "--fork-strategy",
+    "--exclude-newer",
+    "--python-preference",
+    "--index-strategy",
+}
+
+
+def normalized_command_name(command: str) -> str:
+    name = command_basename(command).lower()
+    for suffix in _COMMAND_SUFFIXES:
+        if name.endswith(suffix):
+            return name[: -len(suffix)]
+    if name.startswith("python3."):
+        return "python3"
+    return name
+
+
+def requirement_project_name(token: str) -> str | None:
+    """Return the normalized project name from a uv/pip requirement or ``name@version`` token."""
+
+    text = str(token).strip().strip("'\"")
+    if not text or text.startswith("-"):
+        return None
+    match = _REQUIREMENT_NAME.match(text)
+    if not match:
+        return None
+    return match.group(1).lower().replace("_", "-")
+
+
+def is_mcptidy_requirement(token: str) -> bool:
+    return requirement_project_name(token) == "mcptidy"
+
+
+def _uvx_from_requirement(args: list[str]) -> str | None:
+    index = 0
+    while index < len(args):
+        token = args[index]
+        if token == "--from" and index + 1 < len(args):
+            return args[index + 1]
+        if token.startswith("--from="):
+            return token.split("=", 1)[1]
+        index += 1
+    return None
+
+
+def _uvx_command_token(args: list[str]) -> str | None:
+    index = 0
+    while index < len(args):
+        token = args[index]
+        if token == "--":
+            return args[index + 1] if index + 1 < len(args) else None
+        if token in _UVX_FLAGS_WITH_VALUE:
+            index += 2
+            continue
+        if token.startswith("-"):
+            index += 1
+            continue
+        return token
+    return None
+
+
+def launches_mcptidy_serve(command: str, args: list[str]) -> bool:
+    """True when this command line starts ``mcptidy serve``, including pinned uvx forms."""
+
+    if "serve" not in args:
+        return False
+    command_name = normalized_command_name(command)
+    if command_name == "mcptidy" or is_mcptidy_requirement(command_basename(command)):
+        return True
+    if command_name in _PYTHON_COMMANDS:
+        if "-m" in args:
+            module_at = args.index("-m")
+            if module_at + 1 < len(args) and is_mcptidy_requirement(args[module_at + 1]):
+                return True
+        return False
+    uvx_args = args
+    if command_name in _UV_COMMANDS:
+        if args[:2] == ["tool", "run"]:
+            uvx_args = args[2:]
+        elif args[:1] == ["x"]:
+            uvx_args = args[1:]
+        else:
+            return False
+    elif command_name not in _UVX_COMMANDS:
+        return False
+    from_requirement = _uvx_from_requirement(uvx_args)
+    if from_requirement is not None:
+        return is_mcptidy_requirement(from_requirement)
+    command_token = _uvx_command_token(uvx_args)
+    return bool(command_token) and is_mcptidy_requirement(command_token)
 
 
 def _launcher_token(value: str) -> bool:
@@ -417,24 +545,16 @@ def resolve_config(config: str | Path | None, client: str | None) -> McpConfig:
 def is_mcptidy_entry(name: str, spec: ServerSpec) -> bool:
     if name == "mcptidy":
         return True
-    args = spec.args
-    command = spec.command or ""
-    command_name = command_basename(command).lower()
-    if command_name.endswith(".exe"):
-        command_name = command_name[:-4]
-    if command and "mcptidy" in command_name and "serve" in args:
-        return True
-    if command_name in {"uvx", "uvx.exe"} and args[:1] == ["mcptidy"] and "serve" in args:
+    if spec.command and launches_mcptidy_serve(spec.command, spec.args):
         return True
     source = spec.source_raw or spec.raw
     source_command = source.get("command")
     source_args = source.get("args") if isinstance(source.get("args"), list) else []
-    if isinstance(source_command, str):
-        source_name = command_basename(source_command).lower()
-        if source_name.endswith(".exe"):
-            source_name = source_name[:-4]
-        if source_name in {"uvx"} and source_args[:1] == ["mcptidy"] and "serve" in source_args:
+    source_arg_list = [str(item) for item in source_args]
+    if isinstance(source_command, list) and source_command:
+        head, *rest = [str(part) for part in source_command]
+        if launches_mcptidy_serve(head, rest + source_arg_list):
             return True
-        if "mcptidy" in source_name and "serve" in source_args:
-            return True
+    elif isinstance(source_command, str) and launches_mcptidy_serve(source_command, source_arg_list):
+        return True
     return False

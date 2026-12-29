@@ -10,10 +10,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Added
 
 - `mcptidy unwrap --restore-secrets` reads original secret values from the OS keychain (service `mcptidy`) and writes them back into the restored `mcp.json`. Plain `unwrap` still writes keychain references. The option can be run again from a saved profile after a default unwrap, including when `mcp.json` is already unwrapped and still holds those references.
+- `mcptidy wrap --pin VERSION` pins the generated `uvx` launcher to that version. `mcptidy wrap --no-pin` writes the legacy unpinned `mcptidy` launcher.
+
+### Changed
+
+- **Behavior change:** `wrap` and setup wrap pin the gateway in `mcp.json` to the running mcptidy version, for example `uvx` args starting with `mcptidy==0.5.0`. Re-run wrap after upgrading to move the pin. Existing unpinned `uvx mcptidy serve` entries still unwrap, re-wrap, and count as the gateway.
 
 ### Security
 
 - `--restore-secrets` fails closed if the OS keychain is unavailable or a referenced secret is missing. Unwrap then leaves the current config unchanged, writes no partial or plaintext fallback file, and does not print secret values. Profiles and backups continue to store keychain references. Restored configs keep the existing atomic, user-only writes.
+- Pinning the wrap launcher keeps the MCP client on the release that wrote `mcp.json`. A later PyPI release is not started until wrap rewrites the pin. Gateway detection accepts pinned requirements, `@VERSION` pins, `[fastmcp]` extras, `uvx --from`, `uv tool run`, `python -m mcptidy`, and legacy unpinned `uvx mcptidy` launchers.
 
 ## [0.5.0] - 2026-12-24
 
