@@ -13,6 +13,7 @@ from mcptidy import __version__
 from mcptidy.audit import audit_config, format_audit_table
 from mcptidy.log import configure_logging, get_logger
 from mcptidy.paths import CLIENTS
+from mcptidy.redact import redact_upstream_error
 from mcptidy.wrap import DEFAULT_MIN_TOOLS, DEFAULT_PROFILE, parse_name_list, unwrap_config, wrap_config
 
 log = get_logger("mcptidy.cli")
@@ -245,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
     except BrokenPipeError:
         return 0
     except Exception as exc:
-        print(f"mcptidy: {exc}", file=sys.stderr)
+        print(f"mcptidy: {redact_upstream_error(str(exc))}", file=sys.stderr)
         return 1
     parser.error(f"unknown command {args.command}")
     return 2
@@ -396,7 +397,7 @@ def _cmd_setup(args: argparse.Namespace) -> int:
     try:
         assert_secure_keyring()
     except KeychainUnavailable as exc:
-        print(str(exc), file=sys.stderr)
+        print(redact_upstream_error(str(exc)), file=sys.stderr)
         return 1
     serve_setup(
         config_path=args.config,

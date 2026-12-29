@@ -48,6 +48,85 @@ _ASSIGN_RE = re.compile(
     [^\s,;]+
     """
 )
+_FLAG_EQ_RE = re.compile(
+    r"""(?ix)
+    (?<!\S)
+    (--?(?:
+        api[_-]?key
+        | apikey
+        | api[_-]?token
+        | access[_-]?token
+        | refresh[_-]?token
+        | auth[_-]?token
+        | token
+        | secret
+        | client[_-]?secret
+        | password
+        | passwd
+        | authorization
+        | bearer
+        | key
+        | private[_-]?key
+        | header
+        | h
+    ))
+    =
+    [^\s,;]+
+    """
+)
+_FLAG_VALUE_RE = re.compile(
+    r"""(?ix)
+    (?<!\S)
+    (--?(?:
+        api[_-]?key
+        | apikey
+        | api[_-]?token
+        | access[_-]?token
+        | refresh[_-]?token
+        | auth[_-]?token
+        | token
+        | secret
+        | client[_-]?secret
+        | password
+        | passwd
+        | authorization
+        | bearer
+        | key
+        | private[_-]?key
+        | header
+        | h
+    ))
+    \s+
+    (?:
+        (?:authorization|proxy-authorization|cookie|x-api-key|api-key|x-auth-token|x-access-token)
+        \s*:\s*
+    )?
+    (?:bearer\s+|basic\s+)?
+    [^\s,;]+
+    """
+)
+_QUERY_RE = re.compile(
+    r"""(?ix)
+    ([?&])
+    (
+        api[_-]?key
+        | apikey
+        | api[_-]?token
+        | access[_-]?token
+        | refresh[_-]?token
+        | auth[_-]?token
+        | token
+        | secret
+        | client[_-]?secret
+        | password
+        | passwd
+        | authorization
+        | key
+    )
+    =
+    [^&\s'"<>]+
+    """
+)
 _JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b")
 _GITHUB_PAT_RE = re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b")
 _OPENAI_KEY_RE = re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b")
@@ -63,9 +142,12 @@ def redact_upstream_error(message: str | None) -> str:
     if not text:
         return ""
     text = _URL_RE.sub(_replace_url, text)
+    text = _QUERY_RE.sub(lambda match: f"{match.group(1)}{match.group(2)}={REDACTED}", text)
     text = _HEADER_RE.sub(lambda match: f"{match.group(1)}: {REDACTED}", text)
     text = _BEARER_RE.sub(lambda match: f"{match.group(1)}{REDACTED}", text)
     text = _ASSIGN_RE.sub(lambda match: f"{match.group(1)}={REDACTED}", text)
+    text = _FLAG_EQ_RE.sub(lambda match: f"{match.group(1)}={REDACTED}", text)
+    text = _FLAG_VALUE_RE.sub(lambda match: f"{match.group(1)} {REDACTED}", text)
     text = _JWT_RE.sub(REDACTED, text)
     text = _GITHUB_PAT_RE.sub(REDACTED, text)
     text = _OPENAI_KEY_RE.sub(REDACTED, text)

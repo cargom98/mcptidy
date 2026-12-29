@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlsplit
 
-from mcptidy.config import load_config, locate_server_maps
+from mcptidy.config import URL_KEYS, load_config, locate_server_maps
 from mcptidy.keychain import (
     KEYRING_SERVICE,
     assert_secure_keyring,
@@ -19,11 +20,14 @@ from mcptidy.keychain import (
 from mcptidy.oauth_store import INDEX_USER, TARGET_PREFIX, KeyringOAuthStore
 from mcptidy.paths import backups_dir, client_config_candidates, profiles_dir
 from mcptidy.secrets import (
+    REF_PREFIX,
     SECRET_INDEX_USER,
     SecretRefError,
     forget_api_key_account,
     is_keychain_ref,
     is_secret_field,
+    is_secret_query_param,
+    iter_arg_secret_slots,
     list_indexed_api_key_accounts,
     make_keychain_ref,
     parse_keychain_ref,
@@ -391,14 +395,33 @@ def _read_json(path: Path) -> Any | None:
         return None
 
 
+def _add_ref_account(ref: str, found: set[str]) -> None:
+    try:
+        service, account = parse_keychain_ref(ref)
+    except SecretRefError:
+        return
+    if service == KEYRING_SERVICE and account.startswith("apikey:"):
+        found.add(account)
+
+
 def _collect_refs(value: Any, found: set[str]) -> None:
     if is_keychain_ref(value):
-        try:
-            service, account = parse_keychain_ref(str(value))
-        except SecretRefError:
-            return
-        if service == KEYRING_SERVICE and account.startswith("apikey:"):
-            found.add(account)
+        _add_ref_account(str(value), found)
+        return
+    if isinstance(value, str) and REF_PREFIX in value:
+        start = 0
+        while True:
+            index = value.find(REF_PREFIX, start)
+            if index < 0:
+                break
+            rest = value[index:]
+            end = len(rest)
+            for offset, char in enumerate(rest):
+                if offset > 0 and char in " \t\r\n&\"'":
+                    end = offset
+                    break
+            _add_ref_account(rest[:end], found)
+            start = index + max(end, len(REF_PREFIX))
         return
     if isinstance(value, dict):
         for item in value.values():
@@ -441,7 +464,7 @@ def _reconstruct_accounts(blob: Any, profile: str, found: set[str]) -> None:
                     mappings.append((str(name), raw))
         if not used_maps:
             for name, raw in blob.items():
-                secret_fields = ("env", "headers", "envHttpHeaders", "auth")
+                secret_fields = ("env", "headers", "envHttpHeaders", "auth", "args", "command", *URL_KEYS)
                 if isinstance(raw, dict) and any(field in raw for field in secret_fields):
                     mappings.append((str(name), raw))
     for server, raw in mappings:
@@ -457,6 +480,29 @@ def _reconstruct_server_accounts(profile: str, server: str, raw: dict[str, Any],
         for name, value in mapping.items():
             if is_keychain_ref(value) or is_secret_field(store_field, str(name), value):
                 found.add(secret_account(profile, server, store_field, str(name)))
+    args = raw.get("args")
+    if isinstance(args, list):
+        for index, _secret, _template in iter_arg_secret_slots(args):
+            found.add(secret_account(profile, server, "args", str(index)))
+        _collect_refs(args, found)
+    command = raw.get("command")
+    if isinstance(command, list):
+        for index, _secret, _template in iter_arg_secret_slots(command):
+            found.add(secret_account(profile, server, "command", str(index)))
+        _collect_refs(command, found)
+    for key in URL_KEYS:
+        url = raw.get(key)
+        if not isinstance(url, str) or not url:
+            continue
+        _collect_refs(url, found)
+        seen: dict[str, int] = {}
+        for name, value in parse_qsl(urlsplit(url).query, keep_blank_values=True):
+            if not is_secret_query_param(name, value) and "mcptidy-keychain:" not in str(value):
+                continue
+            count = seen.get(name, 0) + 1
+            seen[name] = count
+            account_name = name if count == 1 else f"{name}_{count}"
+            found.add(secret_account(profile, server, "url", account_name))
     auth = raw.get("auth")
     if not isinstance(auth, dict):
         return

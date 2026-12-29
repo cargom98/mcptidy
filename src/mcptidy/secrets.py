@@ -1,4 +1,4 @@
-"""Move secret-like env and header values into the OS keychain.
+"""Move secret-like env, header, arg, and URL query values into the OS keychain.
 
 Profiles, backups, and default unwrap output store keychain references.
 Secret values stay in the keychain unless unwrap is asked to restore them.
@@ -10,8 +10,9 @@ from __future__ import annotations
 import json
 import re
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from mcptidy.config import ensure_mapping, locate_server_maps
+from mcptidy.config import URL_KEYS, ensure_mapping, locate_server_maps
 from mcptidy.keychain import (
     KEYRING_SERVICE,
     KeychainUnavailable,
@@ -49,6 +50,54 @@ _JWT_RE = re.compile(r"^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
 _GITHUB_PAT_RE = re.compile(r"^(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}$")
 _OPENAI_KEY_RE = re.compile(r"^sk-[A-Za-z0-9_-]{16,}$")
 _SAFE_ACCOUNT_RE = re.compile(r"[^A-Za-z0-9._-]+")
+_EMBEDDED_REF_RE = re.compile(re.escape(REF_PREFIX) + r"[A-Za-z0-9._-]+:[A-Za-z0-9._:-]+")
+_HEADER_ARG_FLAGS = frozenset({"header", "h"})
+_SECRET_ARG_FLAGS = frozenset(
+    {
+        "api-key",
+        "apikey",
+        "api-token",
+        "access-token",
+        "refresh-token",
+        "auth-token",
+        "id-token",
+        "token",
+        "secret",
+        "client-secret",
+        "password",
+        "passwd",
+        "authorization",
+        "bearer",
+        "credential",
+        "credentials",
+        "key",
+        "private-key",
+    }
+)
+_PATH_SECRET_FLAGS = frozenset({"key", "private-key"})
+_SECRET_QUERY_NAMES = frozenset(
+    {
+        "api_key",
+        "apikey",
+        "api_token",
+        "access_token",
+        "refresh_token",
+        "auth_token",
+        "id_token",
+        "token",
+        "secret",
+        "client_secret",
+        "password",
+        "passwd",
+        "authorization",
+        "auth",
+        "bearer",
+        "credential",
+        "credentials",
+        "key",
+        "private_key",
+    }
+)
 
 
 class SecretRefError(Exception):
@@ -112,6 +161,138 @@ def is_secret_field(field: str, name: str, value: Any) -> bool:
     return looks_like_secret_value(text)
 
 
+def _normalize_flag_name(flag: str) -> str:
+    return str(flag).strip().lstrip("-").replace("_", "-").lower()
+
+
+def _normalize_query_name(name: str) -> str:
+    return str(name).strip().lower().replace("-", "_")
+
+
+def looks_like_filesystem_path(value: str) -> bool:
+    text = str(value).strip()
+    if not text:
+        return False
+    if text.startswith(("/", "./", "../", "~/", "~\\", ".\\", "..\\")):
+        return True
+    if len(text) >= 3 and text[0].isalpha() and text[1] == ":" and text[2] in {"\\", "/"}:
+        return True
+    if "\\" in text:
+        return True
+    if "/" in text and not text.startswith(("http://", "https://")):
+        return True
+    return False
+
+
+def _contains_secret_ref(value: Any) -> bool:
+    return isinstance(value, str) and REF_PREFIX in value
+
+
+def is_secret_query_param(name: str, value: Any) -> bool:
+    if value is None or is_keychain_ref(value) or _contains_secret_ref(value):
+        return False
+    text = str(value)
+    if text == "":
+        return False
+    if _normalize_query_name(name) in _SECRET_QUERY_NAMES:
+        return True
+    return looks_like_secret_value(text)
+
+
+def _header_arg_is_secret(header_value: str) -> bool:
+    text = str(header_value).strip()
+    if not text or is_keychain_ref(text) or _contains_secret_ref(text):
+        return False
+    name, sep, rest = text.partition(":")
+    if sep:
+        header_name = name.strip().lower()
+        header_body = rest.strip()
+        if header_name in _SECRET_HEADER_NAMES:
+            return True
+        if _SECRET_NAME_RE.search(name):
+            return True
+        return looks_like_secret_value(header_body) or looks_like_secret_value(text)
+    return looks_like_secret_value(text)
+
+
+def _secret_flag_takes_value(flag: str, value: str) -> bool:
+    normalized = _normalize_flag_name(flag)
+    if normalized not in _SECRET_ARG_FLAGS:
+        return False
+    if value == "" or is_keychain_ref(value) or _contains_secret_ref(value):
+        return False
+    if normalized in _PATH_SECRET_FLAGS and looks_like_filesystem_path(value) and not looks_like_secret_value(value):
+        return False
+    return True
+
+
+def iter_arg_secret_slots(args: list[Any]) -> list[tuple[int, str, str]]:
+    """Return (index, stored_value, replacement_template) for secret-like args.
+
+    ``replacement_template`` uses ``{ref}`` for the keychain reference. Detection
+    is conservative: ordinary flags such as ``--count`` and ``--prefix``, file
+    paths, and non-secret headers stay unchanged.
+    """
+
+    slots: list[tuple[int, str, str]] = []
+    index = 0
+    length = len(args)
+    while index < length:
+        raw = args[index]
+        text = str(raw)
+        if is_keychain_ref(text) or _contains_secret_ref(text):
+            index += 1
+            continue
+        if text.startswith("-") and text not in {"-", "--"}:
+            flag, eq, attached = text.partition("=")
+            normalized = _normalize_flag_name(flag)
+            if eq:
+                if normalized in _HEADER_ARG_FLAGS and _header_arg_is_secret(attached):
+                    slots.append((index, attached, flag + "={ref}"))
+                elif _secret_flag_takes_value(flag, attached):
+                    slots.append((index, attached, flag + "={ref}"))
+                elif looks_like_secret_value(attached):
+                    slots.append((index, attached, flag + "={ref}"))
+                index += 1
+                continue
+            takes_next = index + 1 < length and not str(args[index + 1]).startswith("-")
+            if takes_next:
+                nxt = str(args[index + 1])
+                if normalized in _HEADER_ARG_FLAGS and _header_arg_is_secret(nxt):
+                    slots.append((index + 1, nxt, "{ref}"))
+                    index += 2
+                    continue
+                if _secret_flag_takes_value(flag, nxt):
+                    slots.append((index + 1, nxt, "{ref}"))
+                    index += 2
+                    continue
+            index += 1
+            continue
+        if looks_like_secret_value(text):
+            slots.append((index, text, "{ref}"))
+        index += 1
+    return slots
+
+
+def args_have_plaintext_secrets(args: Any) -> bool:
+    if not isinstance(args, list):
+        return False
+    return bool(iter_arg_secret_slots(args))
+
+
+def url_has_plaintext_secrets(url: Any) -> bool:
+    if not isinstance(url, str) or not url:
+        return False
+    query = urlsplit(url).query
+    if not query:
+        return False
+    return any(is_secret_query_param(name, value) for name, value in parse_qsl(query, keep_blank_values=True))
+
+
+def command_has_plaintext_secrets(command: Any) -> bool:
+    return isinstance(command, list) and args_have_plaintext_secrets(command)
+
+
 def _iter_secret_maps(raw: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
     found: list[tuple[str, dict[str, Any]]] = []
     for field in _SECRET_FIELDS:
@@ -128,6 +309,13 @@ def server_has_plaintext_secrets(raw: Any) -> bool:
         for name, value in mapping.items():
             if is_secret_field(field, str(name), value):
                 return True
+    if args_have_plaintext_secrets(raw.get("args")):
+        return True
+    if command_has_plaintext_secrets(raw.get("command")):
+        return True
+    for key in URL_KEYS:
+        if url_has_plaintext_secrets(raw.get(key)):
+            return True
     return False
 
 
@@ -162,7 +350,7 @@ def payload_has_keychain_refs(payload: Any) -> bool:
 
 
 def _contains_keychain_ref(value: Any) -> bool:
-    if is_keychain_ref(value):
+    if is_keychain_ref(value) or _contains_secret_ref(value):
         return True
     if isinstance(value, dict):
         return any(_contains_keychain_ref(item) for item in value.values())
@@ -236,6 +424,57 @@ def replace_api_key_index(accounts: list[str]) -> None:
     delete_secret(SECRET_INDEX_USER)
 
 
+def _store_and_ref(account: str, value: str, *, store: bool) -> str:
+    if store:
+        _store_secret(account, value)
+    return make_keychain_ref(account)
+
+
+def _redact_arg_list(
+    args: list[Any],
+    *,
+    profile: str,
+    server: str,
+    field: str,
+    store: bool,
+) -> list[Any]:
+    updated = list(args)
+    for index, secret, template in iter_arg_secret_slots(updated):
+        account = secret_account(profile, server, field, str(index))
+        ref = _store_and_ref(account, secret, store=store)
+        updated[index] = template.format(ref=ref)
+    return updated
+
+
+def redact_url_query_secrets(
+    url: str,
+    *,
+    profile: str,
+    server: str,
+    store: bool,
+) -> str:
+    parts = urlsplit(url)
+    if not parts.query:
+        return url
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    seen: dict[str, int] = {}
+    rewritten: list[tuple[str, str]] = []
+    changed = False
+    for name, value in pairs:
+        if not is_secret_query_param(name, value):
+            rewritten.append((name, value))
+            continue
+        count = seen.get(name, 0) + 1
+        seen[name] = count
+        account_name = name if count == 1 else f"{name}_{count}"
+        account = secret_account(profile, server, "url", account_name)
+        rewritten.append((name, _store_and_ref(account, value, store=store)))
+        changed = True
+    if not changed:
+        return url
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(rewritten, safe=":"), parts.fragment))
+
+
 def redact_server_entry(
     server: str,
     raw: dict[str, Any],
@@ -256,6 +495,18 @@ def redact_server_entry(
                 _store_secret(account, str(value))
             updated[name] = make_keychain_ref(account)
         redacted[field] = updated
+    args = redacted.get("args")
+    if isinstance(args, list):
+        redacted["args"] = _redact_arg_list(args, profile=profile, server=server, field="args", store=store)
+    command = redacted.get("command")
+    if isinstance(command, list):
+        redacted["command"] = _redact_arg_list(
+            command, profile=profile, server=server, field="command", store=store
+        )
+    for key in URL_KEYS:
+        value = redacted.get(key)
+        if isinstance(value, str) and value:
+            redacted[key] = redact_url_query_secrets(value, profile=profile, server=server, store=store)
     return redacted
 
 
@@ -377,6 +628,33 @@ def resolve_secret_value(value: Any) -> Any:
     return stored
 
 
+def resolve_secret_text(value: Any) -> Any:
+    """Resolve a full keychain reference or references embedded in a string."""
+
+    if not isinstance(value, str) or REF_PREFIX not in value:
+        return value
+    if is_keychain_ref(value):
+        return resolve_secret_value(value)
+
+    def _replace(match: re.Match[str]) -> str:
+        return str(resolve_secret_value(match.group(0)))
+
+    return _EMBEDDED_REF_RE.sub(_replace, value)
+
+
+def resolve_url_query_secrets(url: str) -> str:
+    parts = urlsplit(url)
+    if not parts.query:
+        if REF_PREFIX in url:
+            return str(resolve_secret_text(url))
+        return url
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    if not any(REF_PREFIX in value for _name, value in pairs):
+        return url
+    resolved = [(name, str(resolve_secret_text(value))) for name, value in pairs]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(resolved, safe=":"), parts.fragment))
+
+
 def resolve_server_secrets(raw: dict[str, Any]) -> dict[str, Any]:
     resolved = json.loads(json.dumps(raw))
     auth = resolved.get("auth") if isinstance(resolved.get("auth"), dict) else None
@@ -391,6 +669,16 @@ def resolve_server_secrets(raw: dict[str, Any]) -> dict[str, Any]:
                 )
             updated[name] = resolved_value
         resolved[field] = updated
+    args = resolved.get("args")
+    if isinstance(args, list):
+        resolved["args"] = [resolve_secret_text(item) if isinstance(item, str) else item for item in args]
+    command = resolved.get("command")
+    if isinstance(command, list):
+        resolved["command"] = [resolve_secret_text(item) if isinstance(item, str) else item for item in command]
+    for key in URL_KEYS:
+        value = resolved.get(key)
+        if isinstance(value, str) and value:
+            resolved[key] = resolve_url_query_secrets(value)
     if isinstance(auth, dict):
         _inject_auth_credentials(resolved, auth)
     return resolved
@@ -553,6 +841,11 @@ def restore_config_secrets(data: dict[str, Any]) -> dict[str, Any]:
 def _restore_secret_refs(value: Any) -> Any:
     if is_keychain_ref(value):
         return resolve_secret_value(value)
+    if isinstance(value, str) and (REF_PREFIX in value or "?" in value):
+        if "://" in value:
+            return resolve_url_query_secrets(value)
+        if REF_PREFIX in value:
+            return resolve_secret_text(value)
     if isinstance(value, dict):
         return {key: _restore_secret_refs(item) for key, item in value.items()}
     if isinstance(value, list):
