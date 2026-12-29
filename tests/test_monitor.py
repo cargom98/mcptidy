@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from mcptidy import __version__
 from mcptidy.catalog import IndexedTool, classify_access, tool_from_mcp
 from mcptidy.cli import main
 from mcptidy.config import ServerSpec
@@ -277,7 +278,7 @@ async def test_wrap_monitor_persists_and_unwraps(tmp_path, mcptidy_home, python_
     )
     wrapped = json.loads(config.read_text(encoding="utf-8"))
     assert wrapped["mcpServers"]["mcptidy"]["args"] == [
-        "mcptidy",
+        f"mcptidy=={__version__}",
         "serve",
         "--profile",
         "mon",

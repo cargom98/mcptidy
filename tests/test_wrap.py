@@ -6,9 +6,12 @@ from pathlib import Path
 
 import pytest
 
+from mcptidy import __version__
 from mcptidy.cli import main
 from mcptidy.paths import profile_path
 from mcptidy.wrap import unwrap_config, wrap_config
+
+PINNED = f"mcptidy=={__version__}"
 
 
 def _write_config(path: Path, servers: dict) -> None:
@@ -77,7 +80,7 @@ async def test_wrap_and_unwrap_roundtrip(tmp_path, mcptidy_home, python_cmd):
     assert "noisy" not in wrapped["mcpServers"]
     assert wrapped["mcpServers"]["mcptidy"] == {
         "command": "uvx",
-        "args": ["mcptidy", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"],
+        "args": [PINNED, "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"],
     }
     profile = json.loads(profile_path("default").read_text(encoding="utf-8"))
     assert "noisy" in profile["wrapped_servers"]
@@ -166,7 +169,7 @@ def test_cli_wrap_defaults_write_search_and_monitor(tmp_path, mcptidy_home, pyth
     assert code == 0
     wrapped = json.loads(config.read_text(encoding="utf-8"))
     assert wrapped["mcpServers"]["mcptidy"]["args"] == [
-        "mcptidy",
+        PINNED,
         "serve",
         "--profile",
         "defaults",
@@ -194,7 +197,7 @@ def test_cli_wrap_require_search_persists_and_unwraps(tmp_path, mcptidy_home, py
     assert code == 0
     wrapped = json.loads(config.read_text(encoding="utf-8"))
     assert wrapped["mcpServers"]["mcptidy"]["args"] == [
-        "mcptidy",
+        PINNED,
         "serve",
         "--profile",
         "strict",
@@ -240,7 +243,7 @@ def test_cli_wrap_opt_out_flags_persist_and_unwrap(tmp_path, mcptidy_home, pytho
     assert code == 0
     wrapped = json.loads(config.read_text(encoding="utf-8"))
     assert wrapped["mcpServers"]["mcptidy"]["args"] == [
-        "mcptidy",
+        PINNED,
         "serve",
         "--profile",
         "open",
@@ -270,7 +273,7 @@ def test_cli_wrap_bm25_opt_out_writes_mode(tmp_path, mcptidy_home, python_cmd, m
     assert code == 0
     wrapped = json.loads(config.read_text(encoding="utf-8"))
     assert wrapped["mcpServers"]["mcptidy"]["args"] == [
-        "mcptidy",
+        PINNED,
         "serve",
         "--profile",
         "lexical",

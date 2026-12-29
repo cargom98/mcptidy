@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from mcp import Client
 
+from mcptidy import __version__
 from mcptidy.config import load_config
 from mcptidy.paths import profile_path
 from mcptidy.runtime import ProxyRuntime, build_mcp_server, selection_from_profile, servers_from_profile
@@ -332,6 +333,7 @@ async def test_setup_wraps_small_enabled_server_and_hides_disabled_tool(
 
     rewritten = json.loads(config.read_text(encoding="utf-8"))
     assert list(rewritten["mcpServers"]) == ["mcptidy"]
+    assert rewritten["mcpServers"]["mcptidy"]["args"][0] == f"mcptidy=={__version__}"
     profile = json.loads(profile_path("small-wrap").read_text(encoding="utf-8"))
     assert "tiny" in profile["wrapped_servers"]
     assert "other" not in profile["wrapped_servers"]

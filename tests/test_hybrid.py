@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from mcptidy import __version__
 from mcptidy.catalog import IndexedTool
 from mcptidy.cli import build_parser, main
 from mcptidy.embeddings import (
@@ -80,8 +81,11 @@ def test_cli_bm25_opt_out():
 def test_wrap_generated_args_default_to_hybrid_and_bm25_opt_out():
     hybrid = mcptidy_server_entry("default")
     bm25 = mcptidy_server_entry("default", mode="bm25")
+    unpinned = mcptidy_server_entry("default", pin=False)
+    assert hybrid["args"][0] == f"mcptidy=={__version__}"
     assert hybrid["args"][hybrid["args"].index("--mode") + 1] == "hybrid"
     assert bm25["args"][bm25["args"].index("--mode") + 1] == "bm25"
+    assert unpinned["args"][0] == "mcptidy"
 
 
 def test_runtime_defaults_to_hybrid_and_bm25_opt_out():

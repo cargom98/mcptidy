@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from mcptidy import __version__
 from mcptidy.cli import main
 from mcptidy.config import load_config, parse_server
 from mcptidy.paths import profile_path
@@ -304,7 +305,7 @@ async def test_setup_mode_launcher_is_counted_by_inner_server(tmp_path, mcptidy_
     wrapped = json.loads(config.read_text(encoding="utf-8"))
     assert "mcptidy" in wrapped["mcpServers"]
     serve_args = wrapped["mcpServers"]["mcptidy"]["args"]
-    assert serve_args[:2] == ["mcptidy", "serve"]
+    assert serve_args[:2] == [f"mcptidy=={__version__}", "serve"]
 
 
 @pytest.mark.asyncio

@@ -38,15 +38,23 @@ pip install 'mcptidy[fastmcp]'
 
 ## Updating
 
-Restarting the MCP client alone does not pick up a new release. Refresh the package first, then restart.
+`mcptidy wrap` and the localhost setup wrap write a pinned gateway into `mcp.json`:
 
-`mcptidy wrap` writes `uvx` into `mcp.json`. After the first run, `uvx mcptidy` keeps using the cached version. Refresh that cache once:
+```json
+"args": ["mcptidy==0.5.0", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"]
+```
+
+The pin is the version of the CLI that wrote the entry. Restarting the MCP client does not change it, and a later PyPI release is not picked up until you re-pin. That keeps the gateway on the release you wrapped with, including when a newer release is broken or should not run unattended.
+
+To move to a new version:
+
+1. Run the new CLI once so you know which release you are wrapping with:
 
 ```bash
 uvx mcptidy@latest --version
 ```
 
-If mcptidy was installed with `uv tool install mcptidy`, `uvx` uses that installed copy. `uvx mcptidy@latest` runs the new release for that one command, but later `uvx mcptidy` still uses the installed copy. Upgrade it with:
+If mcptidy was installed with `uv tool install mcptidy`, upgrade that copy first. `uvx mcptidy@latest` runs the new release for that one command, but later unpinned `uvx mcptidy` still uses the installed copy.
 
 ```bash
 uv tool upgrade mcptidy
@@ -58,7 +66,19 @@ If the CLI was installed with pip:
 pip install -U mcptidy
 ```
 
-Then fully restart the MCP client. Check the version with `uvx mcptidy --version` or `mcptidy --version`.
+2. Re-pin `mcp.json` by wrapping again with the new CLI. Wrap rewrites the existing mcptidy entry and pins it to the running version. Adding newly listed servers does the same. You can also unwrap and wrap again.
+
+```bash
+uvx mcptidy@latest wrap
+```
+
+Pass `--pin VERSION` to pin a version other than the running CLI. Pass `--no-pin` to write the legacy unpinned `mcptidy` launcher.
+
+3. Fully restart the MCP client. Check the version with `uvx mcptidy==0.5.0 --version` (use the pin in your `mcp.json`) or `mcptidy --version`.
+
+Older wrapped configs that still use unpinned `uvx mcptidy serve` keep working. Re-run wrap to pin them. Those unpinned launchers can stay on a cached release, or switch when the uv cache refreshes.
+
+The gateway does not need the `mcptidy[fastmcp]` extra. That extra is only for `enable_mcptidy` on a FastMCP server. Wrap still recognizes a gateway launched as `mcptidy[fastmcp]`, `mcptidy@VERSION`, or `uvx --from 'mcptidy==VERSION' mcptidy serve`.
 
 Older wrapped configs whose `serve` args omit `--mode` pick up the hybrid default after upgrade, the same way omitted `--require-search` and `--monitor` pick up those defaults. Opt out with `--mode bm25`.
 
@@ -253,20 +273,20 @@ After `uvx mcptidy wrap` (servers under `--min-tools`, default 15, stay put):
     "tiny": { "command": "uvx", "args": ["some-small-server"] },
     "mcptidy": {
       "command": "uvx",
-      "args": ["mcptidy", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"]
+      "args": ["mcptidy==0.5.0", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"]
     }
   }
 }
 ```
 
-After wrap from the setup page, the saved selection decides the wrapped set. Servers you did not enable leave `mcp.json`, and the client keeps the single mcptidy entry:
+The `mcptidy==0.5.0` pin matches the CLI that wrote the file. Setup wrap writes the same pinned entry. After wrap from the setup page, the saved selection decides the wrapped set. Servers you did not enable leave `mcp.json`, and the client keeps the single mcptidy entry:
 
 ```json
 {
   "mcpServers": {
     "mcptidy": {
       "command": "uvx",
-      "args": ["mcptidy", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"]
+      "args": ["mcptidy==0.5.0", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"]
     }
   }
 }
@@ -332,7 +352,7 @@ Default ranking is **hybrid**. BM25 still uses `snake_case` / `camelCase` splitt
 | Command | Purpose |
 | --- | --- |
 | `mcptidy audit [--config PATH] [--client cursor\|vscode\|claude\|kiro\|windsurf] [--json]` | Per-server tool counts, token estimates, wrap projection. One failed server does not abort the rest. |
-| `mcptidy wrap [--profile NAME] [--min-tools N] [--only s1,s2] [--exclude s1,s2] [--dry-run] [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | Collapse selected servers behind one `mcptidy` entry. Hybrid search, search-first mode, and monitoring are on by default and written into the generated `serve` args. |
+| `mcptidy wrap [--profile NAME] [--min-tools N] [--only s1,s2] [--exclude s1,s2] [--dry-run] [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query] [--pin VERSION\|--no-pin]` | Collapse selected servers behind one `mcptidy` entry. Hybrid search, search-first mode, and monitoring are on by default and written into the generated `serve` args. The `uvx` launcher is pinned to the running version unless you pass `--no-pin`. |
 | `mcptidy unwrap [--profile NAME] [--restore-secrets]` | Restore the original config. Default unwrap keeps secret values in the OS keychain and writes keychain references. `--restore-secrets` writes the original secret values back into `mcp.json`. |
 | `mcptidy serve --profile NAME [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | Stdio proxy used by the rewritten `mcp.json`. Hybrid ranking, search-first mode, and monitoring are on by default. Search-first mode rejects undiscovered `call_tool` names. Monitoring records local usage events. |
 | `mcptidy proxy URL [--client-id ID] [--redirect-port PORT] [--name SLUG] [--mode bm25\|hybrid] [--require-search\|--no-require-search] [--monitor\|--no-monitor] [--monitor-no-query]` | One remote HTTP/OAuth server over stdio. Hybrid ranking, search-first mode, and monitoring are on by default. |
