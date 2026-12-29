@@ -155,8 +155,10 @@ class ProxyRuntime:
         """Connect, listing tools. HTTP servers are tried without OAuth first."""
 
         async def _open(oauth: bool):
-            client = await asyncio.wait_for(
-                self._stack.enter_async_context(
+            # asyncio.wait_for() runs the awaitable in a new task. MCP Client cancel
+            # scopes cannot exit from a different task, which breaks Python 3.11.
+            async with asyncio.timeout(self.connect_timeout):
+                client = await self._stack.enter_async_context(
                     connect_spec(
                         spec,
                         timeout=self.connect_timeout,
@@ -168,10 +170,8 @@ class ProxyRuntime:
                         open_browser=self.open_browser,
                         message_handler=self._message_handler_for(spec.name),
                     )
-                ),
-                timeout=self.connect_timeout,
-            )
-            listed = await asyncio.wait_for(list_all_tools(client), timeout=self.connect_timeout)
+                )
+                listed = await list_all_tools(client)
             return client, listed
 
         if spec.transport == "stdio" or not spec.is_http or header_bearer(spec.headers):
@@ -284,10 +284,8 @@ class ProxyRuntime:
                 return
             self._refreshing.add(name)
         try:
-            listed = await asyncio.wait_for(
-                list_all_tools(client, refresh=True),
-                timeout=self.connect_timeout,
-            )
+            async with asyncio.timeout(self.connect_timeout):
+                listed = await list_all_tools(client, refresh=True)
             async with self._catalog_lock:
                 accepted = self._replace_server_tools(name, listed)
                 self.errors.pop(name, None)
