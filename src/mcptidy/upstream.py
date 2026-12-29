@@ -26,10 +26,13 @@ from mcptidy.redact import redact_upstream_error
 log = get_logger("mcptidy.upstream")
 
 DEFAULT_TIMEOUT = 25.0
+# Tool calls on a long-lived serve/proxy session have no timeout unless --call-timeout is set.
+DEFAULT_CALL_TIMEOUT = None
 # Long-lived serve sessions can sit idle between tool calls. Legacy SSE uses this
 # as the gap allowed between events, so keep it well above a typical idle period.
 SSE_READ_TIMEOUT = 3600.0
 _SSE_TRANSPORTS = frozenset({"sse"})
+_USE_CONNECT_TIMEOUT = object()
 
 
 class UpstreamError(Exception):
@@ -137,11 +140,28 @@ def fallback_http_transport(transport: str) -> str:
     return "streamable-http" if transport == "sse" else "sse"
 
 
-def _client_kwargs(timeout: float, message_handler: Any | None) -> dict[str, Any]:
+def _session_read_timeout(
+    timeout: float,
+    session_read_timeout: float | None | object,
+) -> float | None:
+    if session_read_timeout is _USE_CONNECT_TIMEOUT:
+        return timeout
+    if session_read_timeout is None:
+        return None
+    return float(session_read_timeout)
+
+
+def _client_kwargs(timeout: float | None, message_handler: Any | None) -> dict[str, Any]:
     kwargs: dict[str, Any] = {"read_timeout_seconds": timeout}
     if message_handler is not None:
         kwargs["message_handler"] = message_handler
     return kwargs
+
+
+def _http_timeout(connect_timeout: float, read_timeout: float | None) -> Any:
+    import httpx2
+
+    return httpx2.Timeout(connect_timeout, read=read_timeout)
 
 
 @asynccontextmanager
@@ -149,6 +169,7 @@ async def connect_spec(
     spec: ServerSpec,
     *,
     timeout: float = DEFAULT_TIMEOUT,
+    session_read_timeout: float | None | object = _USE_CONNECT_TIMEOUT,
     oauth: bool = False,
     client_id: str | None = None,
     redirect_port: int | None = None,
@@ -156,6 +177,7 @@ async def connect_spec(
     open_browser: bool = True,
     message_handler: Any | None = None,
 ) -> AsyncIterator[Client]:
+    read_timeout = _session_read_timeout(timeout, session_read_timeout)
     if spec.transport == "stdio":
         if not spec.command:
             raise UpstreamError(f"{spec.name}: missing command")
@@ -165,7 +187,7 @@ async def connect_spec(
             env=stdio_env(spec.env),
             cwd=spec.cwd,
         )
-        client = Client(params, **_client_kwargs(timeout, message_handler))
+        client = Client(params, **_client_kwargs(read_timeout, message_handler))
         try:
             async with client:
                 yield client
@@ -194,6 +216,7 @@ async def connect_spec(
             timeout,
             auth,
             message_handler=message_handler,
+            read_timeout=read_timeout,
         ) as client:
             yield client
     except Exception as exc:
@@ -207,6 +230,7 @@ async def _connected_http_client(
     auth: Any,
     *,
     message_handler: Any | None = None,
+    read_timeout: float | None = None,
 ) -> AsyncIterator[Client]:
     preferred = preferred_http_transport(spec)
     fallback = fallback_http_transport(preferred)
@@ -214,7 +238,7 @@ async def _connected_http_client(
     try:
         try:
             client = await stack.enter_async_context(
-                _open_http_transport(spec, timeout, auth, preferred, message_handler)
+                _open_http_transport(spec, timeout, auth, preferred, message_handler, read_timeout)
             )
         except Exception as first:
             await stack.aclose()
@@ -238,7 +262,7 @@ async def _connected_http_client(
             )
             try:
                 client = await stack.enter_async_context(
-                    _open_http_transport(spec, timeout, auth, fallback, message_handler)
+                    _open_http_transport(spec, timeout, auth, fallback, message_handler, read_timeout)
                 )
             except Exception as second:
                 raise RuntimeError(
@@ -258,13 +282,15 @@ async def _open_http_transport(
     auth: Any,
     transport_name: str,
     message_handler: Any | None,
+    read_timeout: float | None,
 ) -> AsyncIterator[Client]:
     import httpx2
     from mcp.client.sse import sse_client
     from mcp.client.streamable_http import streamable_http_client
 
     url = spec.url or ""
-    client_kwargs = _client_kwargs(timeout, message_handler)
+    client_kwargs = _client_kwargs(read_timeout, message_handler)
+    http_timeout = _http_timeout(timeout, read_timeout)
     if transport_name == "sse":
         sse_kwargs: dict[str, Any] = {
             "timeout": timeout,
@@ -278,13 +304,7 @@ async def _open_http_transport(
             yield client
         return
 
-    needs_custom_http = bool(spec.headers) or auth is not None
-    if not needs_custom_http:
-        async with Client(url, **client_kwargs) as client:
-            yield client
-        return
-
-    http_kwargs: dict[str, Any] = {"timeout": timeout}
+    http_kwargs: dict[str, Any] = {"timeout": http_timeout}
     if spec.headers:
         http_kwargs["headers"] = spec.headers
     if auth is not None:

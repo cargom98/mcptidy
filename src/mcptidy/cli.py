@@ -119,6 +119,12 @@ def build_parser() -> argparse.ArgumentParser:
         default="hybrid",
         help="Ranking mode (default: hybrid). Use --mode bm25 to opt out",
     )
+    serve.add_argument(
+        "--call-timeout",
+        type=float,
+        default=None,
+        help="Seconds to wait for an upstream tools/call. Default: no timeout. Connect and list stay at 25s",
+    )
     _add_search_monitor_flags(serve)
 
     proxy = sub.add_parser("proxy", help="Proxy one remote HTTP/OAuth MCP server over stdio")
@@ -133,6 +139,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Ranking mode (default: hybrid). Use --mode bm25 to opt out",
     )
     proxy.add_argument("--no-oauth", action="store_true", help="Skip OAuth and connect without browser login")
+    proxy.add_argument(
+        "--call-timeout",
+        type=float,
+        default=None,
+        help="Seconds to wait for an upstream tools/call. Default: no timeout. Connect and list stay at 25s",
+    )
     _add_search_monitor_flags(proxy)
 
     dashboard = sub.add_parser("dashboard", help="Serve a localhost usage dashboard")
@@ -324,6 +336,7 @@ async def _cmd_serve(args: argparse.Namespace) -> int:
         monitor=_monitor_from_args(args, source="serve", profile=args.profile),
         enabled_tools=selection.enabled_tools,
         disabled_tools=selection.disabled_tools,
+        call_timeout=_call_timeout_from_args(args),
     )
     await run_stdio(runtime)
     return 0
@@ -344,9 +357,20 @@ async def _cmd_proxy(args: argparse.Namespace) -> int:
         target_name=slug,
         require_search=args.require_search,
         monitor=_monitor_from_args(args, source="proxy", profile=slug),
+        call_timeout=_call_timeout_from_args(args),
     )
     await run_stdio(runtime)
     return 0
+
+
+def _call_timeout_from_args(args: argparse.Namespace) -> float | None:
+    value = getattr(args, "call_timeout", None)
+    if value is None:
+        return None
+    timeout = float(value)
+    if timeout <= 0:
+        raise RuntimeError("--call-timeout must be greater than 0")
+    return timeout
 
 
 def _monitor_from_args(args: argparse.Namespace, *, source: str, profile: str | None):

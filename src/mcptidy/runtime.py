@@ -23,7 +23,7 @@ from mcptidy.oauth_store import KeyringOAuthStore
 from mcptidy.redact import redact_upstream_error
 from mcptidy.search import SearchEngine, format_search_results
 from mcptidy.secrets import SecretRefError, is_keychain_ref, resolve_server_secrets
-from mcptidy.upstream import connect_spec, header_bearer, list_all_tools
+from mcptidy.upstream import DEFAULT_CALL_TIMEOUT, DEFAULT_TIMEOUT, connect_spec, header_bearer, list_all_tools
 from mcptidy.validate import format_schema_hint, validate_arguments
 from mcptidy.wrap import load_profile
 
@@ -60,6 +60,8 @@ class ProxyRuntime:
         monitor: UsageMonitor | None = None,
         enabled_tools: dict[str, set[str]] | None = None,
         disabled_tools: dict[str, set[str]] | None = None,
+        connect_timeout: float = DEFAULT_TIMEOUT,
+        call_timeout: float | None = DEFAULT_CALL_TIMEOUT,
     ) -> None:
         self.servers = servers
         self.mode = mode if mode in {"bm25", "hybrid"} else "hybrid"
@@ -72,6 +74,8 @@ class ProxyRuntime:
         self.monitor = monitor if monitor is not None else DISABLED_MONITOR
         self.enabled_tools = enabled_tools
         self.disabled_tools = disabled_tools or {}
+        self.connect_timeout = float(connect_timeout)
+        self.call_timeout = None if call_timeout is None else float(call_timeout)
         embedder = _load_embedder(self.mode)
         if self.mode == "hybrid" and embedder is None:
             self.mode = "bm25"
@@ -151,18 +155,23 @@ class ProxyRuntime:
         """Connect, listing tools. HTTP servers are tried without OAuth first."""
 
         async def _open(oauth: bool):
-            client = await self._stack.enter_async_context(
-                connect_spec(
-                    spec,
-                    oauth=oauth,
-                    client_id=self.client_id,
-                    redirect_port=self.redirect_port,
-                    store=store,
-                    open_browser=self.open_browser,
-                    message_handler=self._message_handler_for(spec.name),
+            # asyncio.wait_for() runs the awaitable in a new task. MCP Client cancel
+            # scopes cannot exit from a different task, which breaks Python 3.11.
+            async with asyncio.timeout(self.connect_timeout):
+                client = await self._stack.enter_async_context(
+                    connect_spec(
+                        spec,
+                        timeout=self.connect_timeout,
+                        session_read_timeout=self.call_timeout,
+                        oauth=oauth,
+                        client_id=self.client_id,
+                        redirect_port=self.redirect_port,
+                        store=store,
+                        open_browser=self.open_browser,
+                        message_handler=self._message_handler_for(spec.name),
+                    )
                 )
-            )
-            listed = await list_all_tools(client)
+                listed = await list_all_tools(client)
             return client, listed
 
         if spec.transport == "stdio" or not spec.is_http or header_bearer(spec.headers):
@@ -275,7 +284,8 @@ class ProxyRuntime:
                 return
             self._refreshing.add(name)
         try:
-            listed = await list_all_tools(client, refresh=True)
+            async with asyncio.timeout(self.connect_timeout):
+                listed = await list_all_tools(client, refresh=True)
             async with self._catalog_lock:
                 accepted = self._replace_server_tools(name, listed)
                 self.errors.pop(name, None)
@@ -480,7 +490,14 @@ class ProxyRuntime:
                 )
                 return _error_result(text)
             try:
-                result = await client.call_tool(tool.name, arguments or {})
+                if self.call_timeout is None:
+                    result = await client.call_tool(tool.name, arguments or {})
+                else:
+                    result = await client.call_tool(
+                        tool.name,
+                        arguments or {},
+                        read_timeout_seconds=self.call_timeout,
+                    )
             except Exception as exc:
                 outcome = "upstream_error"
                 text = (
