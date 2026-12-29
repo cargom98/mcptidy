@@ -71,6 +71,7 @@ async def test_serve_exposes_two_tools_and_dispatches(tmp_path, mcptidy_home, py
             "call_tool",
             {"tool_name": "alpha/alpha_delete_invoice", "arguments": {"invoice_id": "inv_1"}},
         )
+        assert blocked.is_error is True
         assert "has not been discovered" in _result_text(blocked)
         catalog = await client.call_tool("search_tools", {})
         catalog_text = _result_text(catalog)
@@ -85,11 +86,13 @@ async def test_serve_exposes_two_tools_and_dispatches(tmp_path, mcptidy_home, py
             "call_tool",
             {"tool_name": "alpha/alpha_delete_invoice", "arguments": {"invoice_id": "inv_1"}},
         )
+        assert called.is_error is False
         assert "deleted:inv_1" in _result_text(called)
         bad = await client.call_tool(
             "call_tool",
             {"tool_name": "alpha/alpha_delete_invoice", "arguments": {}},
         )
+        assert bad.is_error is True
         assert "missing required argument" in _result_text(bad)
 
 

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from mcp import Client
+from tests.helpers import result_is_error, result_text
 
 from mcptidy.config import load_config
 from mcptidy.paths import profile_path
@@ -354,9 +355,11 @@ async def test_setup_wraps_small_enabled_server_and_hides_disabled_tool(
         keyword = await runtime.search_tools(query="delete invoice", limit=10)
         assert "tiny_delete_invoice" not in keyword
         refused = await runtime.call_tool("tiny/tiny_delete_invoice", {"invoice_id": "inv_1"})
-        assert "disabled" in refused.lower()
+        assert "disabled" in result_text(refused).lower()
+        assert result_is_error(refused) is True
         allowed = await runtime.call_tool("tiny/tiny_getUserProfile", {"user_id": "u1"})
-        assert "profile:u1" in allowed
+        assert "profile:u1" in result_text(allowed)
+        assert result_is_error(allowed) is False
         missing_server = await runtime.search_tools(query="", server="other")
         assert "Unknown server" in missing_server
     finally:
@@ -432,9 +435,10 @@ async def test_setup_wrap_profile_stores_keychain_refs_only(
     runtime = await _serve_runtime("sel-key")
     try:
         refused = await runtime.call_tool("keyed/keyed_delete_invoice", {"invoice_id": "inv_2"})
-        assert "disabled" in refused.lower()
+        assert "disabled" in result_text(refused).lower()
+        assert result_is_error(refused) is True
         allowed = await runtime.call_tool("keyed/keyed_getUserProfile", {"user_id": "u9"})
-        assert "profile:u9" in allowed
+        assert "profile:u9" in result_text(allowed)
     finally:
         await runtime.aclose()
 

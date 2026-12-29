@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from tests.helpers import result_is_error, result_text
 
 from mcptidy.config import load_config, parse_server
 from mcptidy.runtime import ProxyRuntime
@@ -38,12 +39,12 @@ async def test_connect_tool_refreshes_real_tools_in_same_session(python_cmd):
         assert "billing/connect_account" in listed
         assert "billing_delete_invoice" not in listed
         connected = await runtime.call_tool("billing/connect_account", {})
-        assert "connected" in connected
+        assert "connected" in result_text(connected)
         await _wait_for(lambda: "billing/billing_delete_invoice" in runtime.tools)
         refreshed = await runtime.search_tools("delete invoice", limit=5)
         assert "billing/billing_delete_invoice" in refreshed
         called = await runtime.call_tool("billing/billing_delete_invoice", {"invoice_id": "inv_1"})
-        assert "deleted:inv_1" in called
+        assert "deleted:inv_1" in result_text(called)
     finally:
         await runtime.aclose()
 
@@ -62,16 +63,17 @@ async def test_refresh_keeps_new_tools_disabled_until_enabled(python_cmd):
         listed = await runtime.search_tools("", server="billing", limit=10)
         assert "billing/connect_account" in listed
         connected = await runtime.call_tool("billing/connect_account", {})
-        assert "connected" in connected
+        assert "connected" in result_text(connected)
         await _wait_for(lambda: "billing_delete_invoice" in runtime.disabled_tools.get("billing", set()))
         search = await runtime.search_tools("delete invoice", limit=10)
         assert "billing_delete_invoice" not in search
         catalog = await runtime.search_tools("", server="billing", limit=10)
         assert "billing_delete_invoice" not in catalog
         refused = await runtime.call_tool("billing/billing_delete_invoice", {"invoice_id": "inv_2"})
-        assert "disabled" in refused.lower()
+        assert "disabled" in result_text(refused).lower()
+        assert result_is_error(refused) is True
         still = await runtime.call_tool("billing/connect_account", {})
-        assert "connected" in still
+        assert "connected" in result_text(still)
     finally:
         await runtime.aclose()
 

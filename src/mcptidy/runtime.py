@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
+from mcp.types import CallToolResult, TextContent
 
 from mcptidy.auth_detect import http_auth_challenge
 from mcptidy.catalog import IndexedTool
@@ -424,7 +425,7 @@ class ProxyRuntime:
                 kind=kind,
             )
 
-    async def call_tool(self, tool_name: str, arguments: dict[str, Any] | None = None) -> str:
+    async def call_tool(self, tool_name: str, arguments: dict[str, Any] | None = None) -> CallToolResult:
         started = time.perf_counter()
         requested = "" if tool_name is None else str(tool_name)
         outcome = "success"
@@ -437,7 +438,7 @@ class ProxyRuntime:
                 except json.JSONDecodeError:
                     outcome = "invalid_arguments"
                     text = "arguments must be a JSON object, not a raw string"
-                    return text
+                    return _error_result(text)
             disabled = self._disabled_match(requested)
             if disabled is not None:
                 outcome = "disabled_tool"
@@ -446,7 +447,7 @@ class ProxyRuntime:
                     f"Tool {server_name}/{bare} is disabled. "
                     "Enable it on the mcptidy setup page, then restart the MCP client."
                 )
-                return text
+                return _error_result(text)
             tool = self.resolve_tool(requested)
             if tool is None:
                 outcome = "unknown_tool"
@@ -456,20 +457,20 @@ class ProxyRuntime:
                         "Run search_tools with a keyword query or a server name to inspect the exact "
                         "tool name and input schema before calling call_tool."
                     )
-                    return text
+                    return _error_result(text)
                 suggestions = await self.engine.search(requested, limit=5)
                 hint = format_search_results(suggestions)
                 text = f"Unknown tool {requested!r}. Closest matches:\n{hint}"
-                return text
+                return _error_result(text)
             if self.require_search and (tool.server, tool.name) not in self._discovered:
                 outcome = "blocked_require_search"
                 text = _undiscovered_tool_message(tool)
-                return text
+                return _error_result(text)
             errors = validate_arguments(tool.input_schema, arguments)
             if errors:
                 outcome = "invalid_arguments"
                 text = format_schema_hint(tool.qualified_name, tool.input_schema, errors)
-                return text
+                return _error_result(text)
             client = self._clients.get(tool.server)
             if client is None:
                 outcome = "server_unavailable"
@@ -477,7 +478,7 @@ class ProxyRuntime:
                     f"Upstream server {tool.server!r} is not connected: "
                     f"{_short_error(self.errors.get(tool.server, 'unknown error'), limit=160)}"
                 )
-                return text
+                return _error_result(text)
             try:
                 result = await client.call_tool(tool.name, arguments or {})
             except Exception as exc:
@@ -486,13 +487,14 @@ class ProxyRuntime:
                     f"Upstream call failed for {tool.qualified_name}: "
                     f"{_short_error(redact_upstream_error(str(exc)), limit=160)}"
                 )
-                return text
-            if getattr(result, "is_error", False) or getattr(result, "isError", False):
+                return _error_result(text)
+            upstream_error = bool(getattr(result, "is_error", False))
+            if upstream_error:
                 outcome = "upstream_error"
             text = _render_call_result(result)
             # A setup or login tool can change the upstream catalog in this same session.
             await self.refresh_server_tools(tool.server)
-            return text
+            return _text_result(text, is_error=upstream_error)
         finally:
             discovered = False
             access = "unknown"
@@ -527,6 +529,14 @@ def _undiscovered_tool_message(tool: IndexedTool) -> str:
         f"For example: search_tools(query={tool.name!r}) or search_tools(server={tool.server!r}). "
         "An empty search_tools() only lists wrapped servers and does not authorize a call."
     )
+
+
+def _text_result(text: str, *, is_error: bool = False) -> CallToolResult:
+    return CallToolResult(content=[TextContent(type="text", text=text)], is_error=is_error)
+
+
+def _error_result(text: str) -> CallToolResult:
+    return _text_result(text, is_error=True)
 
 
 def _render_call_result(result: Any) -> str:
@@ -636,7 +646,7 @@ def build_mcp_server(runtime: ProxyRuntime) -> MCPServer:
         return await runtime.search_tools(query, limit=limit, server=server)
 
     @mcp.tool(name="call_tool")
-    async def call_tool(tool_name: str, arguments: dict[str, Any] | None = None) -> str:
+    async def call_tool(tool_name: str, arguments: dict[str, Any] | None = None) -> CallToolResult:
         """Call a wrapped MCP tool by name with a flat arguments object."""
         return await runtime.call_tool(tool_name, arguments)
 

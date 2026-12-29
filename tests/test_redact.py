@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from tests.helpers import result_is_error, result_text
 
 from mcptidy.config import ServerSpec
 from mcptidy.monitor import UsageMonitor, load_usage_events
@@ -103,7 +104,9 @@ async def test_call_tool_redacts_upstream_failures():
     runtime.engine.build([tool])
     runtime._clients = {"billing": _Boom()}
     runtime.require_search = False
-    text = await runtime.call_tool("billing/delete_invoice", {"id": "inv_1"})
+    result = await runtime.call_tool("billing/delete_invoice", {"id": "inv_1"})
+    text = result_text(result)
+    assert result_is_error(result) is True
     assert "https://evil.example" not in text
     assert "super-secret-token" not in text
     assert REDACTED_URL in text

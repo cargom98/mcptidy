@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from tests.helpers import result_is_error, result_text
 
 from mcptidy.catalog import IndexedTool, classify_access, tool_from_mcp
 from mcptidy.cli import main
@@ -123,7 +124,8 @@ async def test_runtime_records_search_and_call_without_secrets(mcptidy_home, cap
 
     await runtime.search_tools("delete invoice", limit=3)
     result = await runtime.call_tool("billing/delete_invoice", {"id": SECRET_ARG})
-    assert SECRET_RESULT in result
+    assert SECRET_RESULT in result_text(result)
+    assert result_is_error(result) is False
     await runtime.call_tool("billing/list_invoices", {"id": "inv_1"})
     await runtime.call_tool("billing/mystery_tool", {"id": "x"})
     await runtime.call_tool("missing_tool", {"id": "x"})
@@ -188,13 +190,15 @@ async def test_require_search_and_unavailable_outcomes(mcptidy_home):
     runtime.tools["slack/post"] = _tool("slack", "post", "Post a message")
 
     blocked = await runtime.call_tool("billing/delete_invoice", {"id": "inv_1"})
-    assert "has not been discovered" in blocked
+    assert "has not been discovered" in result_text(blocked)
+    assert result_is_error(blocked) is True
     await runtime.search_tools(query="", server="slack")
     # slack never connected, so listing it does not discover tools; call stays unavailable
     # after we mark the tool discovered to isolate the unavailable outcome.
     runtime._discovered.add(("slack", "post"))
     unavailable = await runtime.call_tool("slack/post", {"id": "x"})
-    assert "not connected" in unavailable
+    assert "not connected" in result_text(unavailable)
+    assert result_is_error(unavailable) is True
     outcomes = {event["outcome"] for event in _events() if event["type"] == "call"}
     assert "blocked_require_search" in outcomes
     assert "server_unavailable" in outcomes

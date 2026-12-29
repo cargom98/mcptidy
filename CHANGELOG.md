@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- `call_tool` now returns upstream tool errors as MCP errors (`isError: true`) instead of a successful text result. mcptidy's own failures — unknown, disabled, or blocked tools, bad arguments, unavailable servers, and upstream exceptions — are reported the same way. Error detection reads `is_error` only.
+
 ### Added
 
 - `mcptidy unwrap --restore-secrets` reads original secret values from the OS keychain (service `mcptidy`) and writes them back into the restored `mcp.json`. Plain `unwrap` still writes keychain references. The option can be run again from a saved profile after a default unwrap, including when `mcp.json` is already unwrapped and still holds those references.
