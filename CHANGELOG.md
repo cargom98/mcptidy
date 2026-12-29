@@ -10,6 +10,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Fixed
 
 - `call_tool` now returns upstream tool errors as MCP errors (`isError: true`) instead of a successful text result. mcptidy's own failures — unknown, disabled, or blocked tools, bad arguments, unavailable servers, and upstream exceptions — are reported the same way. Error detection reads `is_error` only.
+- The 25s timeout now applies to connect, initialize, and `tools/list` only. Upstream `tools/call` has no timeout by default, so slow tools are no longer cut off at 25s. Pass `--call-timeout SECONDS` on `serve` or `proxy` to set a call limit.
 
 ### Added
 
