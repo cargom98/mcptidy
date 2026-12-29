@@ -312,25 +312,31 @@ class ProxyRuntime:
             return False
         return tool_name in allowed
 
-    def _disabled_match(self, tool_name: str) -> tuple[str, str] | None:
+    def _enabled_matches(self, tool_name: str) -> list[IndexedTool]:
+        qualified = self.tools.get(tool_name)
+        if qualified is not None:
+            return [qualified]
+        if "/" in tool_name:
+            return []
+        return sorted(
+            (tool for tool in self.tools.values() if tool.name == tool_name),
+            key=lambda tool: tool.qualified_name,
+        )
+
+    def _disabled_matches(self, tool_name: str) -> list[tuple[str, str]]:
         if "/" in tool_name:
             server, _, bare = tool_name.partition("/")
             if bare in self.disabled_tools.get(server, set()):
-                return server, bare
-            return None
-        matches = [
+                return [(server, bare)]
+            return []
+        return sorted(
             (server, tool_name)
             for server, names in self.disabled_tools.items()
             if tool_name in names
-        ]
-        if len(matches) == 1:
-            return matches[0]
-        return None
+        )
 
     def resolve_tool(self, tool_name: str) -> IndexedTool | None:
-        if tool_name in self.tools:
-            return self.tools[tool_name]
-        matches = [tool for tool in self.tools.values() if tool.name == tool_name]
+        matches = self._enabled_matches(tool_name)
         if len(matches) == 1:
             return matches[0]
         return None
@@ -449,16 +455,34 @@ class ProxyRuntime:
                     outcome = "invalid_arguments"
                     text = "arguments must be a JSON object, not a raw string"
                     return _error_result(text)
-            disabled = self._disabled_match(requested)
-            if disabled is not None:
-                outcome = "disabled_tool"
-                server_name, bare = disabled
+            enabled = self._enabled_matches(requested)
+            if len(enabled) > 1:
+                outcome = "ambiguous_tool"
+                options = ", ".join(tool.qualified_name for tool in enabled)
                 text = (
-                    f"Tool {server_name}/{bare} is disabled. "
-                    "Enable it on the mcptidy setup page, then restart the MCP client."
+                    f"Tool name {requested!r} is ambiguous. "
+                    f"Call one of: {options}."
                 )
                 return _error_result(text)
-            tool = self.resolve_tool(requested)
+            if len(enabled) == 1:
+                tool = enabled[0]
+            else:
+                disabled = self._disabled_matches(requested)
+                if disabled:
+                    outcome = "disabled_tool"
+                    names = ", ".join(f"{server}/{bare}" for server, bare in disabled)
+                    if len(disabled) == 1:
+                        text = (
+                            f"Tool {names} is disabled. "
+                            "Enable it on the mcptidy setup page, then restart the MCP client."
+                        )
+                    else:
+                        text = (
+                            f"Tool {requested!r} is disabled. Matching tools: {names}. "
+                            "Enable them on the mcptidy setup page, then restart the MCP client."
+                        )
+                    return _error_result(text)
+                tool = None
             if tool is None:
                 outcome = "unknown_tool"
                 if self.require_search:
