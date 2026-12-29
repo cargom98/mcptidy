@@ -7,6 +7,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
+This release pins the wrap launcher, reports tool failures as MCP errors, and moves more secrets into the OS keychain.
+
+`wrap` and setup wrap now write a pinned gateway such as `mcptidy==0.6.0` into `mcp.json`. Re-run wrap after upgrading to move that pin. `call_tool` returns upstream tool errors and mcptidy's own failures as MCP errors (`isError: true`). Upstream `tools/call` has no timeout by default, so a slow tool can finish; pass `--call-timeout SECONDS` to set a limit. Wrap also moves secret-like `args` values and URL query parameters into the OS keychain. `unwrap --restore-secrets` writes the original secret values back into `mcp.json`.
+
+Behavior changes:
+
+- The wrap launcher is pinned to the running mcptidy version.
+- `call_tool` errors are returned as MCP errors.
+- Tool calls have no default timeout.
+- Secret-like args and URL query values are stored in the OS keychain.
+
 ### Fixed
 
 - `call_tool` now returns upstream tool errors as MCP errors (`isError: true`) instead of a successful text result. mcptidy's own failures — unknown, disabled, or blocked tools, bad arguments, unavailable servers, and upstream exceptions — are reported the same way. Error detection reads `is_error` only.
@@ -21,7 +34,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
-- **Behavior change:** `wrap` and setup wrap pin the gateway in `mcp.json` to the running mcptidy version, for example `uvx` args starting with `mcptidy==0.5.0`. Re-run wrap after upgrading to move the pin. Existing unpinned `uvx mcptidy serve` entries still unwrap, re-wrap, and count as the gateway.
+- **Behavior change:** `wrap` and setup wrap pin the gateway in `mcp.json` to the running mcptidy version, for example `uvx` args starting with `mcptidy==0.6.0`. Re-run wrap after upgrading to move the pin. Existing unpinned `uvx mcptidy serve` entries still unwrap, re-wrap, and count as the gateway.
 
 ### Security
 
@@ -225,7 +238,8 @@ Behavior changes:
 
 - Wrapped HTTP 401 detection for `mcp` 2.x Streamable HTTP. `proxy`, `serve`, and `audit` start OAuth when the client wraps a 401/403 in `ExceptionGroup` or `MCPError` ([#2](https://github.com/cargom98/mcptidy/pull/2)).
 
-[Unreleased]: https://github.com/cargom98/mcptidy/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/cargom98/mcptidy/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/cargom98/mcptidy/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/cargom98/mcptidy/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/cargom98/mcptidy/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/cargom98/mcptidy/compare/v0.3.1...v0.3.2
