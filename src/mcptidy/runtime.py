@@ -10,7 +10,16 @@ from dataclasses import dataclass
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
-from mcp.types import CallToolResult, TextContent
+from mcp.types import (
+    AudioContent,
+    BlobResourceContents,
+    CallToolResult,
+    EmbeddedResource,
+    ImageContent,
+    ResourceLink,
+    TextContent,
+    TextResourceContents,
+)
 
 from mcptidy.auth_detect import http_auth_challenge
 from mcptidy.catalog import IndexedTool
@@ -532,10 +541,11 @@ class ProxyRuntime:
             upstream_error = bool(getattr(result, "is_error", False))
             if upstream_error:
                 outcome = "upstream_error"
-            text = _render_call_result(result)
+            forwarded = _forward_call_result(result)
+            text = _monitor_result_text(forwarded)
             # A setup or login tool can change the upstream catalog in this same session.
             await self.refresh_server_tools(tool.server)
-            return _text_result(text, is_error=upstream_error)
+            return forwarded
         finally:
             discovered = False
             access = "unknown"
@@ -580,26 +590,88 @@ def _error_result(text: str) -> CallToolResult:
     return _text_result(text, is_error=True)
 
 
-def _render_call_result(result: Any) -> str:
-    if hasattr(result, "structured_content") and result.structured_content is not None:
+def _forward_call_result(result: Any) -> CallToolResult:
+    """Pass upstream content through, keeping structured content beside text."""
+
+    is_error = bool(getattr(result, "is_error", False))
+    structured = getattr(result, "structured_content", None)
+    content = [_copy_content_block(block) for block in (getattr(result, "content", None) or [])]
+    if not content and structured is not None:
         try:
-            return json.dumps(result.structured_content, ensure_ascii=False)
+            content = [TextContent(type="text", text=json.dumps(structured, ensure_ascii=False))]
         except TypeError:
-            pass
-    content = getattr(result, "content", None)
-    if content:
-        parts: list[str] = []
-        for block in content:
-            text = getattr(block, "text", None)
-            if text is not None:
-                parts.append(text)
-            else:
-                parts.append(str(block))
-        if parts:
-            return "\n".join(parts)
-    if hasattr(result, "model_dump"):
-        return json.dumps(result.model_dump(mode="json", exclude_none=True), ensure_ascii=False)
-    return str(result)
+            content = [TextContent(type="text", text=str(structured))]
+    if not content:
+        if hasattr(result, "model_dump"):
+            dumped = json.dumps(result.model_dump(mode="json", exclude_none=True), ensure_ascii=False)
+            content = [TextContent(type="text", text=dumped)]
+        else:
+            content = [TextContent(type="text", text=str(result))]
+    return CallToolResult(content=content, structured_content=structured, is_error=is_error)
+
+
+def _copy_content_block(block: Any) -> TextContent | ImageContent | AudioContent | ResourceLink | EmbeddedResource:
+    if isinstance(block, (TextContent, ImageContent, AudioContent, ResourceLink, EmbeddedResource)):
+        return block
+    kind = getattr(block, "type", None)
+    mime = getattr(block, "mimeType", None) or getattr(block, "mime_type", None)
+    if kind == "image" or (kind is None and mime and str(mime).startswith("image/") and getattr(block, "data", None)):
+        return ImageContent(
+            type="image",
+            data=str(getattr(block, "data", "")),
+            mimeType=str(mime or "application/octet-stream"),
+        )
+    if kind == "audio":
+        mime = getattr(block, "mimeType", None) or getattr(block, "mime_type", None) or "application/octet-stream"
+        return AudioContent(type="audio", data=str(getattr(block, "data", "")), mimeType=str(mime))
+    if kind == "resource_link":
+        return ResourceLink(
+            type="resource_link",
+            name=str(getattr(block, "name", "") or "resource"),
+            uri=str(getattr(block, "uri", "")),
+        )
+    if kind == "resource":
+        resource = getattr(block, "resource", None)
+        copied = _copy_resource_contents(resource)
+        if copied is not None:
+            return EmbeddedResource(type="resource", resource=copied)
+    text = getattr(block, "text", None)
+    if text is not None:
+        return TextContent(type="text", text=str(text))
+    if hasattr(block, "model_dump"):
+        dumped = json.dumps(block.model_dump(mode="json", by_alias=True, exclude_none=True), ensure_ascii=False)
+        return TextContent(type="text", text=dumped)
+    return TextContent(type="text", text=str(block))
+
+
+def _copy_resource_contents(resource: Any) -> TextResourceContents | BlobResourceContents | None:
+    if isinstance(resource, (TextResourceContents, BlobResourceContents)):
+        return resource
+    if resource is None:
+        return None
+    uri = str(getattr(resource, "uri", "") or "")
+    mime = getattr(resource, "mimeType", None) or getattr(resource, "mime_type", None)
+    blob = getattr(resource, "blob", None)
+    if blob is not None:
+        return BlobResourceContents(uri=uri, blob=str(blob), mimeType=mime)
+    text = getattr(resource, "text", None)
+    if text is not None:
+        return TextResourceContents(uri=uri, text=str(text), mimeType=mime)
+    return None
+
+
+def _monitor_result_text(result: CallToolResult) -> str:
+    parts: list[str] = []
+    for block in result.content:
+        text = getattr(block, "text", None)
+        if text:
+            parts.append(text)
+    if result.structured_content is not None:
+        try:
+            parts.append(json.dumps(result.structured_content, ensure_ascii=False))
+        except TypeError:
+            parts.append(str(result.structured_content))
+    return "\n".join(parts)
 
 
 def _static_http_credentials(spec: ServerSpec) -> bool:
