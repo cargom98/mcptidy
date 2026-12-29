@@ -108,9 +108,9 @@ def _normalize_mode(mode: str | None) -> str:
 def normalize_pin_version(value: str) -> str:
     text = str(value).strip()
     if text.lower().startswith("mcptidy"):
-        raise ValueError("--pin takes a version such as 0.5.0, not a package requirement")
+        raise ValueError("--pin takes a version such as 0.6.0, not a package requirement")
     if not text or not _PIN_VERSION.fullmatch(text):
-        raise ValueError(f"Invalid --pin version {value!r}. Use a version such as 0.5.0")
+        raise ValueError(f"Invalid --pin version {value!r}. Use a version such as 0.6.0")
     return text
 
 

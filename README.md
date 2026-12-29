@@ -41,7 +41,7 @@ pip install 'mcptidy[fastmcp]'
 `mcptidy wrap` and the localhost setup wrap write a pinned gateway into `mcp.json`:
 
 ```json
-"args": ["mcptidy==0.5.0", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"]
+"args": ["mcptidy==0.6.0", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"]
 ```
 
 The pin is the version of the CLI that wrote the entry. Restarting the MCP client does not change it, and a later PyPI release is not picked up until you re-pin. That keeps the gateway on the release you wrapped with, including when a newer release is broken or should not run unattended.
@@ -74,7 +74,7 @@ uvx mcptidy@latest wrap
 
 Pass `--pin VERSION` to pin a version other than the running CLI. Pass `--no-pin` to write the legacy unpinned `mcptidy` launcher.
 
-3. Fully restart the MCP client. Check the version with `uvx mcptidy==0.5.0 --version` (use the pin in your `mcp.json`) or `mcptidy --version`.
+3. Fully restart the MCP client. Check the version with `uvx mcptidy==0.6.0 --version` (use the pin in your `mcp.json`) or `mcptidy --version`.
 
 Older wrapped configs that still use unpinned `uvx mcptidy serve` keep working. Re-run wrap to pin them. Those unpinned launchers can stay on a cached release, or switch when the uv cache refreshes.
 
@@ -273,20 +273,20 @@ After `uvx mcptidy wrap` (servers under `--min-tools`, default 15, stay put):
     "tiny": { "command": "uvx", "args": ["some-small-server"] },
     "mcptidy": {
       "command": "uvx",
-      "args": ["mcptidy==0.5.0", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"]
+      "args": ["mcptidy==0.6.0", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"]
     }
   }
 }
 ```
 
-The `mcptidy==0.5.0` pin matches the CLI that wrote the file. Setup wrap writes the same pinned entry. After wrap from the setup page, the saved selection decides the wrapped set. Servers you did not enable leave `mcp.json`, and the client keeps the single mcptidy entry:
+The `mcptidy==0.6.0` pin matches the CLI that wrote the file. Setup wrap writes the same pinned entry. After wrap from the setup page, the saved selection decides the wrapped set. Servers you did not enable leave `mcp.json`, and the client keeps the single mcptidy entry:
 
 ```json
 {
   "mcpServers": {
     "mcptidy": {
       "command": "uvx",
-      "args": ["mcptidy==0.5.0", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"]
+      "args": ["mcptidy==0.6.0", "serve", "--profile", "default", "--mode", "hybrid", "--require-search", "--monitor"]
     }
   }
 }
