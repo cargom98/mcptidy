@@ -74,6 +74,47 @@ def _home_texts(home: Path) -> str:
     return "\n".join(chunks)
 
 
+def test_wrap_dry_run_hides_env_and_header_secrets(
+    tmp_path, mcptidy_home, python_cmd, monkeypatch, capsys
+):
+    _install_keyring(monkeypatch, FailKeyring())
+    config = tmp_path / "mcp.json"
+    _write_config(
+        config,
+        {
+            "stdio": _stdio_server(
+                python_cmd,
+                20,
+                "stdio",
+                env={"FIRECRAWL_API_KEY": DUMMY_ENV, "LOG_LEVEL": "info"},
+            ),
+            "remote": {
+                "url": "https://mcp.example.com/mcp",
+                "headers": {"Authorization": f"Bearer {DUMMY_HEADER}", "X-Request-Id": "trace-1"},
+            },
+            "tiny": _stdio_server(python_cmd, 2, "tiny", env={"OPENAI_API_KEY": DUMMY_ENV}),
+        },
+    )
+    before = config.read_text(encoding="utf-8")
+
+    async def _counts(_config):
+        return {"stdio": 20, "remote": 20, "tiny": 2}
+
+    monkeypatch.setattr("mcptidy.wrap.count_tools_for_wrap", _counts)
+    code = main(["wrap", "--config", str(config), "--dry-run", "--min-tools", "15"])
+    captured = capsys.readouterr()
+    assert code == 0
+    _assert_dummy_absent(captured.out, DUMMY_ENV, DUMMY_HEADER)
+    _assert_dummy_absent(captured.err, DUMMY_ENV, DUMMY_HEADER)
+    assert "mcptidy-keychain:" in captured.out
+    assert "LOG_LEVEL" in captured.out
+    assert "trace-1" in captured.out
+    assert config.read_text(encoding="utf-8") == before
+    assert not profile_path("default").exists()
+    leftovers = [path for path in mcptidy_home.rglob("*") if path.is_file()]
+    assert leftovers == []
+
+
 @pytest.mark.asyncio
 async def test_wrap_moves_dummy_secrets_to_keychain(
     tmp_path, mcptidy_home, python_cmd, memory_keyring

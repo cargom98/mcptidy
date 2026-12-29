@@ -468,8 +468,10 @@ async def wrap_config(
         pin=pin,
         pin_version=pin_version,
     )
-    before = config.path.read_text(encoding="utf-8")
     after = json.dumps(new_data, indent=2, ensure_ascii=False) + "\n"
+    display_before = _dumps_config(redact_config_secrets(config.data, profile=profile, store=False))
+    display_after_data = redact_config_secrets(new_data, profile=profile, store=False)
+    display_after = _dumps_config(display_after_data)
     result = {
         "config": str(config.path),
         "profile": profile,
@@ -477,8 +479,8 @@ async def wrap_config(
         "kept": kept_visible,
         "kept_reasons": {name: reasons[name] for name in kept if name in reasons},
         "dry_run": dry_run,
-        "diff": render_diff(before, after, config.path),
-        "mcp_json": new_data,
+        "diff": render_diff(display_before, display_after, config.path),
+        "mcp_json": display_after_data if dry_run else new_data,
         "tool_counts": counts or {},
         "rewrapped": already_wrapped,
     }
