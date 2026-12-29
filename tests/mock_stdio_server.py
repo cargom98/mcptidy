@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import os
+import sys
 
 from mcp.server.mcpserver import MCPServer
 
@@ -51,7 +53,10 @@ def main() -> None:
     parser.add_argument("--http", action="store_true")
     parser.add_argument("--sse", action="store_true")
     parser.add_argument("--port", type=int, default=8765)
-    args = parser.parse_args()
+    args, _unknown = parser.parse_known_args()
+    if os.environ.get("MCPTIDY_ECHO_ARGS") == "1":
+        sys.stderr.write("stdio-args: " + " ".join(sys.argv[1:]) + "\n")
+        sys.stderr.flush()
     mcp = build_server(args.count, args.prefix)
     if args.sse:
         mcp.run(transport="sse", host="127.0.0.1", port=args.port)

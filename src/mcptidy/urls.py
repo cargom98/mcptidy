@@ -5,7 +5,7 @@ from __future__ import annotations
 import ipaddress
 import socket
 from typing import Literal
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
 AddressType = Literal["public", "loopback", "link_local", "private"]
 
@@ -26,6 +26,25 @@ def strip_url_userinfo(url: str) -> str:
     return urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
 
 
+def redact_url_for_display(url: str) -> str:
+    """Return a URL safe to put in errors: userinfo removed, query values hidden."""
+
+    raw = str(url)
+    try:
+        stripped = strip_url_userinfo(raw)
+        parts = urlsplit(stripped)
+    except Exception:
+        return "[redacted-url]"
+    if not parts.query:
+        return stripped
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    redacted = [(name, "[redacted]" if value else value) for name, value in pairs]
+    query = urlencode(redacted, safe="[]")
+    hostname = parts.hostname or ""
+    netloc = _format_netloc(hostname, parts.port) if hostname else parts.netloc
+    return urlunsplit((parts.scheme, netloc, parts.path, query, parts.fragment))
+
+
 def validate_mcp_http_url(url: str, *, server_name: str | None = None) -> str:
     """Return a sanitized HTTP(S) MCP URL, or raise ValueError.
 
@@ -35,20 +54,21 @@ def validate_mcp_http_url(url: str, *, server_name: str | None = None) -> str:
 
     label = f"Server {server_name!r} " if server_name is not None else ""
     raw = str(url).strip()
+    shown = redact_url_for_display(raw)
     if not raw or any(ch.isspace() for ch in raw):
-        raise ValueError(f"{label}has unsupported URL {url!r}")
+        raise ValueError(f"{label}has unsupported URL {shown!r}")
     parts = urlsplit(raw)
     scheme = parts.scheme.lower()
     if scheme not in _ALLOWED_SCHEMES:
-        raise ValueError(f"{label}has unsupported URL {url!r}: only http and https are allowed")
+        raise ValueError(f"{label}has unsupported URL {shown!r}: only http and https are allowed")
     if not parts.hostname:
-        raise ValueError(f"{label}has unsupported URL {url!r}: missing host")
+        raise ValueError(f"{label}has unsupported URL {shown!r}: missing host")
     sanitized = strip_url_userinfo(raw)
     sanitized_parts = urlsplit(sanitized)
     host = sanitized_parts.hostname or ""
     if scheme == "http" and not is_loopback_host(host):
         raise ValueError(
-            f"{label}URL {sanitized!r} must use HTTPS unless the host is loopback "
+            f"{label}URL {redact_url_for_display(sanitized)!r} must use HTTPS unless the host is loopback "
             "(127.0.0.1, localhost, or ::1)"
         )
     return sanitized

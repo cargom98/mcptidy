@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import shutil
 import sys
+import threading
 import webbrowser
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -13,6 +15,7 @@ from typing import Any
 
 from mcp import Client, StdioServerParameters
 from mcp.client.oauth import BearerAuth, BrowserAuth, Discovery, OAuthSteps, RegisteredClient, StepContext
+from mcp.client.stdio import stdio_client
 
 from mcptidy.auth_detect import exception_indicates_http_auth, probe_http_auth_challenge
 from mcptidy.catalog import BoundListedTool, IndexedTool, bound_listed_tool, serialize_listed_tool, tool_from_mcp
@@ -46,6 +49,50 @@ def resolve_stdio_command(command: str) -> str:
         return command
     found = shutil.which(command)
     return found or command
+
+
+class _RedactingStdioErrlog:
+    """Capture child stderr through a pipe and write a redacted copy to stderr."""
+
+    def __init__(self) -> None:
+        self._read_fd, self._write_fd = os.pipe()
+        self._closed = False
+        self._thread = threading.Thread(target=self._pump, name="mcptidy-stdio-stderr", daemon=True)
+        self._thread.start()
+
+    def fileno(self) -> int:
+        return self._write_fd
+
+    def write(self, data: str | bytes) -> int:
+        text = data.decode("utf-8", errors="replace") if isinstance(data, bytes) else str(data)
+        encoded = text.encode("utf-8", errors="replace")
+        os.write(self._write_fd, encoded)
+        return len(data)
+
+    def flush(self) -> None:
+        return None
+
+    def isatty(self) -> bool:
+        return False
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            os.close(self._write_fd)
+        except OSError:
+            pass
+        self._thread.join(timeout=2.0)
+
+    def _pump(self) -> None:
+        try:
+            with os.fdopen(self._read_fd, "r", encoding="utf-8", errors="replace") as reader:
+                for line in reader:
+                    sys.stderr.write(redact_upstream_error(line))
+                    sys.stderr.flush()
+        except OSError:
+            return
 
 
 def stdio_env(extra: dict[str, str] | None) -> dict[str, str] | None:
@@ -187,12 +234,15 @@ async def connect_spec(
             env=stdio_env(spec.env),
             cwd=spec.cwd,
         )
-        client = Client(params, **_client_kwargs(read_timeout, message_handler))
+        errlog = _RedactingStdioErrlog()
+        client = Client(stdio_client(params, errlog=errlog), **_client_kwargs(read_timeout, message_handler))
         try:
             async with client:
                 yield client
         except Exception as exc:
             raise UpstreamError(f"{spec.name}: {redact_upstream_error(str(exc))}") from exc
+        finally:
+            errlog.close()
         return
     if not spec.url:
         raise UpstreamError(f"{spec.name}: unsupported transport {spec.transport}")
