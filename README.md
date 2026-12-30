@@ -4,6 +4,8 @@ See how many tokens your MCP servers cost, then collapse the noisy ones behind t
 
 `mcptidy` is a zero-infra Python 3.11+ CLI for macOS, Windows, and Linux. It reads the `mcp.json` you already have, measures `tools/list` token burn, and can wrap large servers behind a local stdio proxy that exposes only `search_tools` and `call_tool`. Remote OAuth tokens go in the OS keychain, never a plaintext `tokens.json`.
 
+Read the full walkthrough and benchmark notes in [Cut MCP Token Bloat With mcptidy](https://www.gomezmera.io/blog/cut-mcp-token-bloat-with-mcptidy/) on gomezmera.io.
+
 ## Installation
 
 `mcptidy` is on [PyPI](https://pypi.org/project/mcptidy/). Python 3.11+ is required.
